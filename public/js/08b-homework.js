@@ -118,6 +118,41 @@ function hwProgressClear(id) {
    something is waiting, without the student doing anything. Homework with the phone check gets a fresh challenge first, so a late
    hand-in is still signed by the same phone. */
 const HW_OUTBOX_KEY = 'skimquiz-hw-outbox';
+
+/* ---------- Student: "My homework" (every homework opened on this device, with its state) ---------- */
+const HW_MINE_KEY = 'skimquiz-hw-mine'; // student: [{id, t, d, o, c, at, p}] newest first, 30 at most
+function hwMineRemember(hw, code) {
+  if (!hw?.id || hw.error) return;
+  const list = hwGet(HW_MINE_KEY, []).filter((item) => item && item.id !== hw.id && item.d > Date.now() - 14 * 86400000);
+  list.unshift({ id: hw.id, t: hw.title, d: hw.due, o: hw.opens || 0, c: String(code).slice(0, 40000), at: Date.now(), p: hw.practice ? 1 : 0, g: hw.graded ? 1 : 0 });
+  hwSet(HW_MINE_KEY, list.slice(0, 30));
+}
+// not started | started | handed in | missed | opens later
+function hwMineState(item) {
+  const done = hwGet(hwDoneKey(item.id), null);
+  const runs = hwRuns(item.id);
+  if (item.p && runs.length) return { k: 'done', text: `Practised ${runs.length} time${runs.length === 1 ? '' : 's'} · best ${hwBest(runs).toLocaleString()}` };
+  if (done) return { k: 'done', text: done.s != null ? `Handed in · ${Number(done.s).toLocaleString()} points` : 'Handed in' };
+  if (Date.now() > item.d) return { k: 'missed', text: 'Not handed in, now closed' };
+  if (item.o && Date.now() < item.o) return { k: 'later', text: `Opens ${hwWhen(item.o)}` };
+  if (localStorage.getItem(hwProgressKey(item.id))) return { k: 'started', text: 'Started, not finished' };
+  return { k: 'todo', text: 'Not started' };
+}
+function hwMineHTML() {
+  const list = hwGet(HW_MINE_KEY, []).filter((item) => item && item.d > Date.now() - 14 * 86400000);
+  if (!list.length) return '';
+  const order = { started: 0, todo: 1, later: 2, done: 3, missed: 4 };
+  const rows = list.map((item) => ({ item, st: hwMineState(item) })).sort((a, b) => order[a.st.k] - order[b.st.k] || a.item.d - b.item.d);
+  const todo = rows.filter((r) => r.st.k === 'todo' || r.st.k === 'started').length;
+  return `<div class="panel hw-mine" style="margin-bottom:16px"><h2>My homework</h2><p class="muted">${todo ? `${todo} to do.` : 'Nothing to do right now.'} Homework you opened on this device.</p>
+    <ul class="hw-mine-list">${rows.map(({ item, st }) => `<li class="hw-mine-row is-${st.k}"><div><strong translate="no">${escapeHTML(item.t)}</strong><span class="muted small">${st.k === 'done' || st.k === 'missed' ? '' : `Due ${escapeHTML(hwWhen(item.d))} · `}${escapeHTML(st.text)}</span></div>${st.k === 'missed' && !item.g ? '' : `<button class="small-button" type="button" data-hw-mine="${escapeHTML(item.id)}">${st.k === 'done' ? 'See results' : st.k === 'started' ? 'Continue' : 'Open'}</button>`}</li>`).join('')}</ul></div>`;
+}
+document.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-hw-mine]');
+  if (!button) return;
+  const item = hwGet(HW_MINE_KEY, []).find((entry) => entry.id === button.dataset.hwMine);
+  if (item) homeworkOpenLink(item.c);
+});
 const hwOutbox = () => hwGet(HW_OUTBOX_KEY, []).filter((id) => /^[\w-]{4,40}$/.test(String(id)));
 function hwOutboxAdd(id) { const list = hwOutbox(); if (!list.includes(id)) hwSet(HW_OUTBOX_KEY, [...list, id].slice(-30)); }
 function hwOutboxRemove(id) { hwSet(HW_OUTBOX_KEY, hwOutbox().filter((x) => x !== id)); }
@@ -173,7 +208,7 @@ async function hwFlushOutbox() {
 }
 const HW_LINK_MAX = 30000; // characters; longer links break in chat apps and some browsers
 const HW_MD_MAX = 250000; // characters of quiz text (pictures not counted)
-const hwTextLength = (md) => String(md).replace(/\]\(data:image\/[^)\s]+\)/g, '](img)').length;
+const hwTextLength = (md) => String(md).replace(/\]\(data:(?:image|audio|video)\/[^)\s]+\)/g, '](img)').length;
 const hwTeacherHeaders = (item) => (item?.token ? { 'x-delete-token': item.token } : {});
 
 // Registers a homework with the server so that only this browser can stop it or delete its results (see the note at the top).
@@ -246,6 +281,32 @@ async function hwFetch(code) {
   return bundle.hw;
 }
 
+// --- teacher: the same homework again (new dates, same class and settings). Opens the homework settings with everything filled
+// in except the dates; the teacher checks them and presses "Assign homework". The old homework and its results stay as they are.
+async function homeworkAgain(item) {
+  await ensureEditor();
+  const record = item.quizId ? await getQuizRecord(item.quizId) : null;
+  state.editingId = record ? record.id : null;
+  state.editorReturn = null;
+  setView('make');
+  loadEditor(record ? record.raw : item.md, `${String(item.title).toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'homework'}.md`, true);
+  refreshHomeworkClasses();
+  const dlg = $('#quizSettingsDialog');
+  if (typeof qsSync === 'function') qsSync();
+  if (typeof dlg?.showModal === 'function' && !dlg.open) dlg.showModal();
+  if (typeof qsShowTab === 'function') qsShowTab('homework');
+  const set = (sel, on) => { const box = $(sel); if (box) box.checked = Boolean(on); };
+  if ($('#hwClass')) $('#hwClass').value = item.classId && classesGet().some((c) => c.id === item.classId) ? item.classId : '';
+  set('#hwPractice', item.practice);
+  set('#hwGraded', item.graded);
+  set('#hwLock', item.lock && $('#hwClass')?.value);
+  if ($('#hwOpens')) $('#hwOpens').value = '';
+  if ($('#hwDue')) { $('#hwDue').value = ''; refreshHomeworkDue(); }
+  refreshAntiCheatState();
+  $('#hwDue')?.focus();
+  toast('Same quiz, class and settings. Pick the new dates, then press Assign homework.');
+}
+
 // --- teacher: create the link ---
 async function homeworkAssign() {
   refreshHomeworkDue();
@@ -259,16 +320,39 @@ async function homeworkAssign() {
   if (!saved) return;
   if (saved.parsed.type !== 'quiz' && saved.parsed.type !== 'passage') return toast('Homework works for quizzes and reading passages.', 'error');
   if (hwTextLength(saved.raw) > HW_MD_MAX) return toast('This quiz is too long for a homework link. Split it into two quizzes.', 'error');
-  const hasPictures = /\]\((?:img:|data:)/.test(saved.raw);
-  const id = makeId();
   const practice = Boolean($('#hwPractice')?.checked);
   const graded = Boolean($('#hwGraded')?.checked);
-  const klass = classesGet().find((c) => c.id === $('#hwClass')?.value) || null;
+  const first = classesGet().find((c) => c.id === $('#hwClass')?.value) || null;
+  // "Also give it to": the same homework for more classes, each with its own link, codes and results.
+  const more = first ? $$('#hwMoreClasses input:checked').map((box) => classesGet().find((c) => c.id === box.value)).filter((c) => c && c.id !== first.id) : [];
+  const klasses = first ? [first, ...more] : [null];
+  const made = [];
+  for (const klass of klasses) {
+    if (klasses.length > 1) toast(`Assigning to ${klass.name}…`);
+    const one = await homeworkAssignOne(saved, klass, { due, opens, practice, graded, lock: Boolean($('#hwLock')?.checked) });
+    if (!one) break;
+    made.push(one);
+  }
+  if (!made.length) return;
+  state.hw = { selected: made[0].item.id };
+  state.hwOpen = null;
+  setView('homework');
+  if (made.length === 1) navigator.clipboard?.writeText(made[0].link).then(() => toast('Homework link copied. Send it to your students. Keep using this browser to manage it.', 'success')).catch(() => {});
+  else toast(`Assigned to ${made.length} classes. Each class has its own link: copy it from the class's assignment below.`, 'success');
+}
+
+const hwFail = (message, kind) => { toast(message, kind); return null; };
+
+// Makes one homework (one link, one set of results) for one class, or for anyone with the link when klass is null.
+async function homeworkAssignOne(saved, klass, opts) {
+  const { due, opens, practice, graded } = opts;
+  const hasPictures = /\]\((?:img:|data:)/.test(saved.raw);
+  const id = makeId();
   // Graded homework and class lists need the server: the answer key and the code checks live there.
   const needsServer = hasPictures || graded || Boolean(klass);
   let parts = null;
   if (graded) {
-    try { parts = hwGradedParts(saved.raw, saved.parsed); } catch (error) { return toast(error.message, 'error'); }
+    try { parts = hwGradedParts(saved.raw, saved.parsed); } catch (error) { return hwFail(error.message, 'error'); }
   }
   const data = { v: 1, id, t: saved.parsed.title, d: due, m: parts ? parts.studentMd : saved.raw };
   if (practice) data.p = 1;
@@ -276,7 +360,7 @@ async function homeworkAssign() {
   if (graded) data.g = 1;
   if (klass) data.cv = 2;
   if (klass) data.r = klass.students.map((s) => ({ i: s.id, n: s.name, ...([50, 100].includes(s.extra) ? { x: s.extra } : {}) }));
-  const lock = Boolean(klass && $('#hwLock')?.checked);
+  const lock = Boolean(klass && opts.lock);
   if (lock) data.l = 1;
   let link;
   let stored = null;
@@ -289,16 +373,16 @@ async function homeworkAssign() {
     } else stored = await hwStore(data);
     link = `${location.origin}/#hw=s${stored.id}.${stored.key}`;
   } catch (error) {
-    if (needsServer) return toast(`Could not upload the homework${error?.message && !/^\d+$/.test(error.message) ? `: ${error.message}` : ''}. ${graded ? 'Graded homework' : klass ? 'Homework for a class' : 'Homework with pictures'} needs the server; try again when you are online.`, 'error');
+    if (needsServer) return hwFail(`Could not upload the homework${error?.message && !/^\d+$/.test(error.message) ? `: ${error.message}` : ''}. ${graded ? 'Graded homework' : klass ? 'Homework for a class' : 'Homework with pictures'} needs the server; try again when you are online.`, 'error');
     try { link = `${location.origin}/#hw=${await hwPack(data)}`; }
-    catch (packError) { return toast(`Could not build the link: ${packError.message}`, 'error'); }
-    if (link.length > HW_LINK_MAX) return toast('This quiz is too long for a homework link. Split it into two quizzes.', 'error');
+    catch (packError) { return hwFail(`Could not build the link: ${packError.message}`, 'error'); }
+    if (link.length > HW_LINK_MAX) return hwFail('This quiz is too long for a homework link. Split it into two quizzes.', 'error');
     toast('Could not reach the server, so the whole quiz is packed into a long link.');
   }
   const token = Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join('');
   const proofHash = stored ? await sha256Hex(await hwProof(stored.key)) : '';
   const qn = Math.min(200, saved.parsed.questions?.length || 0);
-  const item = { id, title: saved.parsed.title, type: saved.parsed.type, practice, due, md: saved.raw, link, created: Date.now(), count: contentCount(saved.parsed), share: stored ? { id: stored.id, token: stored.token } : null, token, proofHash, qn, reg: false, ...(opens ? { opens } : {}), graded, lock, ...(klass ? { classId: klass.id, className: klass.name, roster: data.r } : {}) };
+  const item = { id, quizId: saved.id, title: saved.parsed.title, type: saved.parsed.type, practice, due, md: saved.raw, link, created: Date.now(), count: contentCount(saved.parsed), share: stored ? { id: stored.id, token: stored.token } : null, token, proofHash, qn, reg: false, ...(opens ? { opens } : {}), graded, lock, ...(klass ? { classId: klass.id, className: klass.name, roster: data.r } : {}) };
   const extra = {};
   if (klass) {
     toast('Preparing the class codes…');
@@ -309,16 +393,13 @@ async function homeworkAssign() {
   if (lock) extra.lock = true;
   if (!(await hwRegister(item, extra)) && needsServer && (graded || klass)) {
     fetch(`${getApiBase()}/api/share/${stored.id}`, { method: 'DELETE', headers: { 'x-delete-token': stored.token } }).catch(() => {});
-    return toast('The server did not accept the homework, so it was not assigned. Try again in a minute.', 'error');
+    return hwFail('The server did not accept the homework, so it was not assigned. Try again in a minute.', 'error');
   }
   const list = hwGet(HW_KEY, []);
   list.unshift(item);
   countTeacherUse();
   if (!hwSet(HW_KEY, list.slice(0, 50))) toast('The link was made, but this browser would not keep the assignment. Copy the link now.', 'error');
-  state.hw = { selected: id };
-  state.hwOpen = null;
-  setView('homework');
-  navigator.clipboard?.writeText(link).then(() => toast('Homework link copied. Send it to your students. Keep using this browser to manage it.', 'success')).catch(() => {});
+  return { item, link };
 }
 
 // --- student: open the link ---
@@ -331,6 +412,7 @@ async function homeworkOpenLink(code) {
     const key = code[0] === 's' ? code.split('.')[1] : '';
     const roster = Array.isArray(data.r) ? data.r.filter((s) => s && /^[a-z0-9]{6}$/.test(String(s.i)) && typeof s.n === 'string').slice(0, 200).map((s) => ({ i: s.i, n: cleanStudentName(s.n), ...([50, 100].includes(s.x) ? { x: s.x } : {}) })) : null;
     state.hwOpen = { id: String(data.id), title: String(data.t || quiz.title).slice(0, 120), type: quiz.type, practice: data.p === 1, due: data.d, md: data.m, count: contentCount(quiz), key, points: pointsRuleText(quiz.game), graded: data.g === 1, roster: roster?.length ? roster : null, lock: data.l === 1 && Boolean(roster?.length), cv: data.cv === 2 ? 2 : 1, opens: Number.isFinite(data.o) && data.o > 0 ? data.o : 0 };
+    hwMineRemember(state.hwOpen, code);
   } catch (error) {
     state.hwOpen = { error: error.message || 'This homework link could not be opened.' };
   }
@@ -531,7 +613,7 @@ async function homeworkStart() {
     }
   }
   // Pictures arrive inside the quiz text; they are kept in this browser's picture store like any imported quiz.
-  if (hw.md.includes('](data:image/')) {
+  if (/\]\(data:(image|audio|video)\//.test(hw.md)) {
     try { hw.md = await absorbInlineImages(hw.md); } catch (error) { toast(error.message || 'Pictures could not be saved on this device.', 'error'); }
   }
   // Extra time comes only from the teacher's class list, never from the student's own setting.
@@ -611,7 +693,7 @@ function renderHomeworkTeacher() {
   const list = hwGet(HW_KEY, []);
   if (!list.length) {
     state.hw = null;
-    stage.innerHTML = '<div class="panel"><h1>Homework</h1><div class="actions" style="margin-bottom:8px"><button class="button" id="hwClassesBtn" type="button">Classes and student codes</button></div><p>No homework yet. Write a quiz in <strong>Make a quiz</strong>, tap <strong>Advanced</strong> (gear icon), pick a due date and press <strong>Assign as homework</strong>.</p><p class="muted">Students open the link and play on their own device. Their nicknames, points and per-question results appear live, and are kept until 7 days after the due date.</p></div>';
+    stage.innerHTML = hwMineHTML() + '<div class="panel"><h1>Homework</h1><div class="actions" style="margin-bottom:8px"><button class="button" id="hwClassesBtn" type="button">Classes and student codes</button></div><p>No homework yet. Write a quiz in <strong>Make a quiz</strong>, tap <strong>Advanced</strong> (gear icon), pick a due date and press <strong>Assign as homework</strong>.</p><p class="muted">Students open the link and play on their own device. Their nicknames, points and per-question results appear live, and are kept until 7 days after the due date.</p></div>';
     stage.onclick = (event) => { if (event.target.closest('#hwClassesBtn')) setView('classes'); };
     return;
   }
@@ -638,7 +720,7 @@ function renderHomeworkTeacher() {
         </div>
       </article>`;
     }).join('');
-    stage.innerHTML = `<div class="head-row"><div><h1>Homework</h1><p class="lead">Tap <strong>Details</strong> on any assignment to view its live leaderboard and link.</p></div><span class="muted small">${list.length} assignment${list.length === 1 ? '' : 's'} <button class="small-button" id="hwClassesBtn" type="button">Classes and student codes</button></span></div><div class="quiz-grid">${cards}</div>`;
+    stage.innerHTML = `${hwMineHTML()}<div class="head-row"><div><h1>Homework</h1><p class="lead">Tap <strong>Details</strong> on any assignment to view its live leaderboard and link.</p></div><span class="muted small">${list.length} assignment${list.length === 1 ? '' : 's'} <button class="small-button" id="hwClassesBtn" type="button">Classes and student codes</button></span></div><div class="quiz-grid">${cards}</div>`;
     stage.onclick = (event) => {
       if (event.target.closest('#hwClassesBtn')) { setView('classes'); return; }
       const open = event.target.closest('[data-hw-open]');
@@ -661,6 +743,7 @@ function renderHomeworkTeacher() {
     <div class="actions" style="margin-top:12px">
       <button class="button button-primary" id="hwCopyLink" type="button" aria-label="Copy link" title="Copy link">${ico('copy', 'ico-s')}</button>
       ${closed ? '' : '<button class="button" id="hwStop" type="button">Stop homework</button>'}
+      <button class="button" id="hwAgain" type="button">Give it again with new dates</button>
     </div>
     <ul class="hw-facts">
       <li>${selected.graded ? '<strong>Marked automatically.</strong> The right answers are not in the student link; students see them after the due date.' : selected.roster || selected.lock ? '<strong>Scores come from the students’ own phones.</strong> For marks nobody can fake, assign it with “Check answers on the server”.' : '<strong>Everyday homework.</strong> Students type any name and play. Need marks you can trust? Open “Anti-cheat” when you assign it.'}</li>
@@ -675,10 +758,11 @@ function renderHomeworkTeacher() {
   let prompts = [];
   try { prompts = (parseMarkdownQuiz(selected.md).questions || []).map((q) => q.prompt); } catch { /* the board still works without prompts */ }
   if (selected.token && !selected.reg) hwRegister(selected);
-  boardWatch($('#hwBoard'), `/api/hw/${selected.id}`, null, 'No one has finished yet.', { headers: hwTeacherHeaders(selected), names: hwRosterNames(selected), cacheId: selected.classId ? selected.id : '', teacher: { title: selected.title, prompts, roster: selected.roster || null, resetUrl: selected.lock ? `/api/hw/${selected.id}` : '' } });
+  boardWatch($('#hwBoard'), `/api/hw/${selected.id}`, null, 'No one has finished yet.', { headers: hwTeacherHeaders(selected), names: hwRosterNames(selected), cacheId: selected.classId ? selected.id : '', teacher: { title: selected.title, prompts, roster: selected.roster || null, resetUrl: selected.lock ? `/api/hw/${selected.id}` : '', markUrl: `/api/hw/${selected.id}` } });
   stage.onclick = (event) => {
     const id = event.target.closest('button')?.id;
     if (id === 'hwAllBack') { state.hw = null; renderHomeworkTeacher(); }
+    else if (id === 'hwAgain') homeworkAgain(selected);
     else if (id === 'hwKeyMove') ensureBackup().then(() => { setView('settings'); return sendToDevice(); }).catch((error) => toast(error.message, 'error'));
     else if (id === 'hwKeyBackup') ensureBackup().then(() => exportLibraryBackup()).catch((error) => toast(error.message, 'error'));
     else if (id === 'hwCopyLink') navigator.clipboard?.writeText(selected.link).then(() => toast('Link copied.', 'success')).catch(() => { $('#hwLink').select(); toast('Select the link and copy it.'); });
@@ -743,7 +827,7 @@ async function gradebookColumns(klass) {
 }
 const gradebookPct = (row) => {
   if (typeof row?.r !== 'string') return null;
-  const asked = [...row.r].filter((c) => c !== '-').length;
+  const asked = [...row.r].filter((c) => c === '0' || c === '1').length;
   return asked ? Math.round((100 * [...row.r].filter((c) => c === '1').length) / asked) : null;
 };
 async function renderGradebook(klass, mount) {
@@ -901,8 +985,42 @@ function hwGradedParts(raw, parsed) {
   const body = fm ? source.slice(fm[0].length) : source;
   const out = [];
   let block = null; // lines of the current question
+  let qn = -1; // index of the current question
+  const shuffled = {}; // question index -> student-copy order of its items (order) or right-hand answers (match)
+  const kindOf = (lines) => { const line = lines.find((l) => /^\s*>\s*Type:/i.test(l)); return line ? qkKindName(line.replace(/^\s*>\s*Type:/i, '')) : ''; };
   const flush = () => {
     if (!block) return;
+    const kind = kindOf(block);
+    if (kind) {
+      // Other question types: everything that gives the answer away is hidden or shuffled; the server keeps the key.
+      const itemRe = /^(\s*[-*]\s+)(?:\[[ xX]\]\s+)?(.+?)\s*$/;
+      const itemLines = block.filter((l) => itemRe.test(l));
+      const perm = qkShuffle(itemLines.length);
+      if (kind === 'order' || kind === 'match') shuffled[qn] = perm;
+      let itemNo = 0;
+      let eqDone = false;
+      const groupsLine = block.some((l) => /^\s*>\s*Groups:/i.test(l));
+      for (const line of block) {
+        if (/^\s*>\s*Explanation:/i.test(line)) continue;
+        if (/^\s*=\s*\S/.test(line)) {
+          if (kind === 'blanks') out.push(`= ${QK_HIDDEN}`);
+          else if (kind === 'hotspot' && !eqDone) { out.push(`= ${QK_HIDDEN}`); eqDone = true; }
+          continue; // open: the model answer stays with the teacher
+        }
+        const item = line.match(itemRe);
+        if (item && (kind === 'order' || kind === 'match' || kind === 'groups')) {
+          if (kind === 'order') out.push(`${item[1]}${itemLines[perm[itemNo]].match(itemRe)[2]}`);
+          else if (kind === 'match') { const left = item[2].split('=')[0].trim(); const right = itemLines[perm[itemNo]].match(itemRe)[2].split('=').slice(1).join('=').trim(); out.push(`${item[1]}${left} = ${right}`); }
+          else out.push(`${item[1]}${item[2].split('=')[0].trim()} = ?`);
+          itemNo += 1;
+          continue;
+        }
+        if (kind === 'groups' && !groupsLine && /^\s*>\s*Type:/i.test(line)) { out.push(line); out.push(`> Groups: ${parsed.questions[qn]?.groups?.join(' | ') || ''}`); continue; }
+        out.push(line);
+      }
+      block = null;
+      return;
+    }
     const marks = block.filter((line) => /^\s*[-*]\s+\[[xX]\]\s+/.test(line)).length;
     let toMark = marks > 1 ? 2 : 1;
     let typedDone = false;
@@ -916,21 +1034,41 @@ function hwGradedParts(raw, parsed) {
     block = null;
   };
   for (const line of body.split(/\r?\n/)) {
-    if (/^##\s+/.test(line)) { flush(); out.push(line); block = []; continue; }
+    if (/^##\s+/.test(line)) { flush(); qn += 1; out.push(line); block = []; continue; }
     if (block) block.push(line); else out.push(line);
   }
   flush();
   const studentMd = `---\n${keptHead.join('\n')}\n---\n${out.join('\n')}`;
   const check = parseMarkdownQuiz(studentMd);
-  const same = check.questions.length === parsed.questions.length && check.questions.every((q, i) => isText(q) === isText(parsed.questions[i]) && JSON.stringify(q.options) === JSON.stringify(parsed.questions[i].options) && q.prompt === parsed.questions[i].prompt);
+  const same = check.questions.length === parsed.questions.length && check.questions.every((q, i) => isText(q) === isText(parsed.questions[i]) && (q.kind || '') === (parsed.questions[i].kind || '') && (isSpecial(q) || JSON.stringify(q.options) === JSON.stringify(parsed.questions[i].options)) && q.prompt === parsed.questions[i].prompt);
   if (!same) throw new Error('This quiz could not be turned into a graded copy. Check that every question has a heading and options.');
   const key = {
-    q: parsed.questions.map((q) => (isText(q) ? { t: 't', a: q.accepted.map(normText), d: q.accepted } : { t: 'c', c: correctOf(q), n: q.options.length })),
+    q: parsed.questions.map((q, i) => hwKeyItem(q, shuffled[i])),
     e: parsed.questions.map((q) => String(q.explanation || '').slice(0, 600)),
     pts: { ...(parsed.game?.pts || POINTS_DEFAULT) },
     pick: Number(parsed.pickQuestions) > 0,
   };
   return { studentMd, key };
+}
+
+// A graded answer of another type, for the review list: what the student gave and the right answer, as text.
+// mine is in student-copy positions, so it is read against the student copy in its own order (no shuffling).
+function hwSpecialReview(q, mine, mark, right) {
+  const asIs = qkPrepare(q, false, Array.from({ length: (q.kind === 'match' ? q.rights : q.options || []).length }, (_, i) => i));
+  return { kind: q.kind, mine: mine == null || mine === '-' ? '' : qkChoiceText(asIs, mine), right, ok: mark === '1', pending: mark === '?', unscored: !isScored(q) && q.kind !== 'open' };
+}
+
+// One question of the server's answer key. perm: the student copy's order of an order/match question (student position -> file position).
+function hwKeyItem(q, perm) {
+  if (isText(q)) return { t: 't', a: q.accepted.map(normText), d: q.accepted };
+  if (!isSpecial(q)) return { t: 'c', c: correctOf(q), n: q.options.length };
+  const d = answerText(q);
+  if (q.kind === 'order') return { t: 'o', c: q.options.map((_, k) => perm.indexOf(k)), d }; // the right sequence, in student-copy positions
+  if (q.kind === 'match') return { t: 'm', c: q.lefts.map((_, i) => perm.indexOf(i)), n: q.rights.length, d };
+  if (q.kind === 'groups') return { t: 'g', c: [...q.groupOf], n: q.groups.length, d };
+  if (q.kind === 'blanks') return { t: 'b', d: q.blanks };
+  if (q.kind === 'hotspot') return { t: 'h', s: q.spots, d };
+  return { t: 'u', open: q.kind === 'open', d };
 }
 
 // The student's answers in the quiz file's own order (questions and options may have been shuffled on screen).
@@ -943,6 +1081,17 @@ function hwGradedAnswers(run, md) {
     if (at >= answers.length) return;
     if (choice == null || choice === '') { answers[at] = null; return; }
     if (isText(q)) { answers[at] = String(choice).slice(0, 160); return; }
+    if (isSpecial(q)) {
+      // Back to student-copy positions (the play copy shuffled them again: perm is screen position -> student-copy position).
+      const c = qkClean(q, choice);
+      if (c === null) { answers[at] = null; return; }
+      if (q.kind === 'order') answers[at] = c.map((d) => q.perm[d]);
+      else if (q.kind === 'match') answers[at] = c.map((d) => q.perm[d]);
+      else if (q.kind === 'groups') { const out = []; c.forEach((g, d) => { out[q.perm[d]] = g; }); answers[at] = out; }
+      else if (q.kind === 'poll') answers[at] = q.perm[c]; // kept so the student sees their vote; the server gives it no points
+      else answers[at] = c;
+      return;
+    }
     const picks = choiceList(choice).map((index) => base[at].options.indexOf(q.options[index])).filter((index) => index >= 0).sort((a, b) => a - b);
     answers[at] = picks.length ? (base[at].multi ? picks : picks[0]) : null;
   });
@@ -958,10 +1107,17 @@ async function hwSendGraded(run, keepalive = false) {
   return reply.result;
 }
 
+// A row of another question type in the hand-in summary (no right answers before the due date).
+function hwSpecialRowHTML(item, i) {
+  const state = item.pending ? 'Waiting for your teacher' : item.unscored ? 'Saved' : item.ok ? 'Right' : 'Not right';
+  const mark = item.pending || item.unscored ? '' : ico(item.ok ? 'check' : 'x', 'ico-s');
+  return `<li class="end-review-row ${item.pending || item.unscored ? '' : item.ok ? 'is-ok' : 'is-bad'}"><div class="end-review-top"><span class="end-review-num">${i + 1}</span><strong class="end-review-q">${richText(item.prompt)}</strong><span class="end-review-mark">${mark} ${state}</span></div><div class="end-review-line">Your answer: <strong>${item.mine ? richText(item.mine) : 'No answer'}</strong></div></li>`;
+}
+
 function hwGradedResultHTML(hw, entry) {
   const res = entry.result;
   const due = hwWhen(hw.due);
-  const rows = (entry.items || []).map((item, i) => `<li class="end-review-row ${item.ok ? 'is-ok' : 'is-bad'}"><div class="end-review-top"><span class="end-review-num">${i + 1}</span><strong class="end-review-q">${richText(item.prompt)}</strong><span class="end-review-mark">${ico(item.ok ? 'check' : 'x', 'ico-s')} ${item.ok ? 'Right' : item.asked === false ? 'Not in your set' : 'Not right'}</span></div><div class="end-review-line">Your answer: <strong>${item.picked ? escapeHTML(item.picked) : 'No answer'}</strong></div></li>`).join('');
+  const rows = (entry.items || []).map((item, i) => (item.kind ? hwSpecialRowHTML(item, i) : `<li class="end-review-row ${item.ok ? 'is-ok' : 'is-bad'}"><div class="end-review-top"><span class="end-review-num">${i + 1}</span><strong class="end-review-q">${richText(item.prompt)}</strong><span class="end-review-mark">${ico(item.ok ? 'check' : 'x', 'ico-s')} ${item.ok ? 'Right' : item.asked === false ? 'Not in your set' : 'Not right'}</span></div><div class="end-review-line">Your answer: <strong>${item.picked ? escapeHTML(item.picked) : 'No answer'}</strong></div></li>`)).join('');
   return `<div class="play-card result-hero"><div class="result-score">${res.asked ? Math.round((100 * res.right) / res.asked) : 0}%</div><h2>Handed in</h2>
     <p>Marked by the server: <strong>${res.right} of ${res.asked}</strong> right.</p>
     <div class="result-stats"><div class="result-stat"><strong>${Number(res.s).toLocaleString()}</strong><span>Points</span></div><div class="result-stat"><strong>${res.right}/${res.asked}</strong><span>Right answers</span></div></div>
@@ -984,6 +1140,7 @@ function hwBindGradedResult(hw, entry, mount) {
         const key = reply.answers[i] || {};
         const mine = entry.answers?.[i];
         const asked = mine !== '-';
+        if (isSpecial(q)) return { prompt: q.prompt, ...hwSpecialReview(q, mine, entry.result?.r?.[i], Array.isArray(key.d) ? key.d.map((list) => qkRangeText([].concat(list)[0])).join(' · ') : key.d || ''), explanation: reply.e?.[i] || '', asked };
         return key.t === 't'
           ? { prompt: q.prompt, accepted: key.d || [], picked: typeof mine === 'string' ? mine : '', ok: entry.result?.r?.[i] === '1', explanation: reply.e?.[i] || '', asked }
           : { prompt: q.prompt, options: q.options, correct: key.c || [], picked: mine == null || mine === '-' ? null : mine, ok: entry.result?.r?.[i] === '1', explanation: reply.e?.[i] || '', asked };
@@ -1006,7 +1163,7 @@ async function homeworkFinishGraded(run, left = false) {
   try {
     const result = await hwSendGraded(run, left);
     const base = parseMarkdownQuiz(md).questions;
-    const items = base.map((q, i) => ({ prompt: q.prompt, ok: result.r[i] === '1', asked: result.r[i] !== '-', picked: answers[i] == null || answers[i] === '-' ? '' : isText(q) ? String(answers[i]) : choiceList(answers[i]).map((at) => q.options[at]).join(', ') }));
+    const items = base.map((q, i) => (isSpecial(q) ? { prompt: q.prompt, ...hwSpecialReview(q, answers[i], result.r[i], ''), asked: result.r[i] !== '-' || q.kind === 'poll' || q.kind === 'cloud' } : { prompt: q.prompt, ok: result.r[i] === '1', asked: result.r[i] !== '-', picked: answers[i] == null || answers[i] === '-' ? '' : isText(q) ? String(answers[i]) : choiceList(answers[i]).map((at) => q.options[at]).join(', ') }));
     const entry = { k: hw.sid ? `roster-${hw.sid}` : hwPid(hw.id), n: hw.name, s: result.s, sent: true, graded: true, result, answers, items: items.filter((item) => item.asked), left };
     hwSet(hwDoneKey(hw.id), entry);
     hwProgressClear(hw.id);

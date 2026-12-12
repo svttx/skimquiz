@@ -1,7 +1,7 @@
 /*! SkimQuiz | Copyright (C) 2026 svttx (https://github.com/svttx) | AGPL-3.0-only with an attribution term: keep the credit. See LICENSE and NOTICE. */
 'use strict';
 
-const CACHE_NAME = 'skimquiz-shell-v114';
+const CACHE_NAME = 'skimquiz-shell-v118';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -12,6 +12,10 @@ const APP_SHELL = [
   '/js/01-core.js',
   '/js/01b-media.js',
   '/js/02-parser.js',
+  '/js/02d-kinds.js',
+  '/js/15-pictures.js',
+  '/js/16-import.js',
+  '/js/17-remote.js',
   '/js/02b-formats.js',
   '/js/02c-game.js',
   '/js/03-editor-library.js',

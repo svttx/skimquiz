@@ -259,7 +259,18 @@ function sheetToQuiz(rows, title) {
     const correctCell = cell(cols.correct);
     const time = Number.parseInt(cell(cols.time), 10);
     if (Number.isFinite(time) && time >= 0) times.push(Math.min(180, time > 1000 ? Math.round(time / 1000) : time));
-    if (/poll|open|draw|опрос|сауалнама|ашық/.test(kind)) { skipped.push({ row: line, why: 'poll' }); continue; }
+    // Other question types (Wayground "Poll" and "Open-Ended", and the SkimQuiz export's own Type names).
+    const special = /^(poll|опрос|сауалнама)/.test(kind) ? 'poll' : /^(open|ашық|открыт)/.test(kind) ? 'open' : /word ?cloud|облако/.test(kind) ? 'cloud' : /^(order|put in order|порядок|рет)/.test(kind) ? 'order' : /^(match|сопостав|сәйкес)/.test(kind) ? 'match' : /^(groups|sort into groups|группы|топтар)/.test(kind) ? 'groups' : /several blanks|fill in the blanks \(several\)/.test(kind) ? 'blanks' : '';
+    if (/draw|hotspot|tap on|picture/.test(kind)) { skipped.push({ row: line, why: 'kind' }); continue; }
+    if (special) {
+      const body = special === 'poll' || special === 'order' || special === 'match' ? options.map((o) => `- ${o}`) : special === 'groups' ? [`> Groups: ${correctCell}`, ...options.map((o) => `- ${o}`)] : special === 'blanks' ? options.map((o) => `= ${o}`) : special === 'open' && correctCell ? [`= ${correctCell}`] : [];
+      // Checked with the real parser so a broken row is skipped instead of breaking the whole quiz.
+      try { parseMarkdownQuiz(`---\ntitle: x\n---\n\n## ${prompt}\n> Type: ${special}\n${body.join('\n')}\n`); } catch { skipped.push({ row: line, why: 'kind' }); continue; }
+      const q = { prompt, special, body, explanation: cell(cols.explanation), topic: cell(cols.topic).replace(/^#/, '').slice(0, 40) };
+      if (questions.length >= SHEET_QUESTIONS_MAX) { extra += 1; continue; }
+      questions.push(q);
+      continue;
+    }
     const typed = /fill|blank|typed|short|text|жаз|впис|ввод/.test(kind) || (!options.length && correctCell);
     let q;
     if (typed) {
@@ -285,7 +296,8 @@ function sheetToQuiz(rows, title) {
   let md = `---\ntitle: ${oneLine(title).replace(/^[-#\s]+/, '') || 'Imported quiz'}\nseconds_per_question: ${seconds}\nshuffle_questions: false\n---\n`;
   for (const q of questions) {
     md += `\n## ${q.prompt}\n`;
-    if (q.typed) md += q.accepted.map((answer) => `= ${answer.replace(/\|/g, '/')}`).join('\n');
+    if (q.special) md += [`> Type: ${q.special}`, ...q.body].join('\n');
+    else if (q.typed) md += q.accepted.map((answer) => `= ${answer.replace(/\|/g, '/')}`).join('\n');
     else md += q.options.map((option, index) => `- [${q.right.includes(index) ? 'x' : ' '}] ${option}`).join('\n');
     if (q.topic) md += `\n> Topic: ${q.topic}`;
     if (q.explanation) md += `\n> Explanation: ${q.explanation}`;
@@ -347,13 +359,27 @@ function sheetDownload(blob, filename) {
 const downloadXLSX = (filename, rows, sheetName) => sheetDownload(xlsxBlob(rows.map((row) => row.map((v) => (typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v) && v.length < 15 && !/^0\d/.test(v) ? Number(v) : v))), sheetName), filename);
 
 // SkimQuiz's own layout: what the import reads back without guessing.
+// The other question types go in the same columns, with a Type column so the sheet reads back the same:
+// order = items in the right order; match = "left = right"; groups = "item = group" with the groups in Correct;
+// several blanks = one option column per gap. Tap-on-the-picture questions need the picture, so they stay out.
+const SHEET_TYPE_NAMES = { poll: 'Poll', open: 'Open', cloud: 'Word cloud', order: 'Order', match: 'Match', groups: 'Groups', blanks: 'Several blanks' };
+function sheetSpecialCells(q) {
+  if (q.kind === 'match') return { options: q.lefts.map((l, i) => `${l} = ${q.rights[i]}`), correct: '' };
+  if (q.kind === 'groups') return { options: q.options.map((o, i) => `${o} = ${q.groups[q.groupOf[i]]}`), correct: q.groups.join(' | ') };
+  if (q.kind === 'blanks') return { options: q.blanks.map((list) => list.join(' | ')), correct: '' };
+  if (q.kind === 'open') return { options: [], correct: (q.accepted || [])[0] || '' };
+  if (q.kind === 'cloud') return { options: [], correct: '' };
+  return { options: q.options, correct: '' };
+}
 function quizToSheetRows(quiz) {
-  const width = Math.max(4, ...quiz.questions.map((q) => (isText(q) ? 0 : q.options.length)));
-  const head = ['Question', ...Array.from({ length: width }, (_, i) => `Option ${sheetLetter(i)}`), 'Correct', 'Explanation', 'Topic', 'Time (seconds)'];
-  const rows = quiz.questions.map((q, index) => {
-    const options = isText(q) ? [] : q.options;
-    const correct = isText(q) ? (q.accepted || []).join(' | ') : correctOf(q).map((i) => sheetLetter(i)).join(', ');
-    return [q.prompt, ...Array.from({ length: width }, (_, i) => options[i] || ''), correct, q.explanation || '', q.topic || '', index === 0 ? quiz.secondsPerQuestion : ''];
+  const list = quiz.questions.filter((q) => q.kind !== 'hotspot');
+  const cellsOf = (q) => (isSpecial(q) ? sheetSpecialCells(q) : isText(q) ? { options: [], correct: (q.accepted || []).join(' | ') } : { options: q.options, correct: correctOf(q).map((i) => sheetLetter(i)).join(', ') });
+  const width = Math.min(12, Math.max(4, ...list.map((q) => cellsOf(q).options.length)));
+  const typed = list.some(isSpecial);
+  const head = ['Question', ...Array.from({ length: width }, (_, i) => `Option ${sheetLetter(i)}`), 'Correct', 'Explanation', 'Topic', 'Time (seconds)', ...(typed ? ['Type'] : [])];
+  const rows = list.map((q, index) => {
+    const { options, correct } = cellsOf(q);
+    return [q.prompt, ...Array.from({ length: width }, (_, i) => options[i] || ''), correct, q.explanation || '', q.topic || '', index === 0 ? quiz.secondsPerQuestion : '', ...(typed ? [isSpecial(q) ? SHEET_TYPE_NAMES[q.kind] : isText(q) ? 'Type answer' : 'Multiple choice'] : [])];
   });
   return [head, ...rows];
 }

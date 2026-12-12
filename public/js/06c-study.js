@@ -661,6 +661,11 @@ function startMasteryDrill(quizOrRecord) {
   catch (error) { toast(error.message, 'error'); return; }
   if (quiz.type === 'tickets') return startLocalTickets(quiz);
   if (quiz.type !== 'quiz' && quiz.type !== 'passage') return startLocalQuiz(quiz);
+  // Mastery Drill repeats multiple-choice and typed questions; polls, ordering, matching and the other types are left out here.
+  if (quiz.questions?.some(isSpecial)) {
+    quiz = { ...quiz, questions: quiz.questions.filter((q) => !isSpecial(q)) };
+    if (!quiz.questions.length) { toast('Mastery Drill uses multiple-choice and typed questions, and this quiz has none.', 'error'); return; }
+  }
 
   const questions = prepareQuizQuestions(quiz, { all: true }); // a memory drill uses the whole question pool
   const chunkSize = 5;

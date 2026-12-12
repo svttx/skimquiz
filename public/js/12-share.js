@@ -113,10 +113,10 @@ async function shareQuiz(record, inGallery, listing = {}) {
   const perms = { download: listing.allowDownload !== false, reuse: listing.allowReuse !== false };
   bundle.perms = perms;
   const { body, keyText } = await encryptBundle(bundle);
-  if (body.length > SHARE_LIMIT) throw new Error(`This quiz is ${formatBytes(body.length)}. Shared quizzes can be 25 MB at most: use smaller pictures.`);
+  if (body.length > SHARE_LIMIT) throw new Error(`This quiz is ${formatBytes(body.length)}. Shared quizzes can be 25 MB at most: use smaller pictures, sounds or videos.`);
   const headers = { 'content-type': 'application/octet-stream' };
   if (inGallery) {
-    const pics = (bundle.md.match(/\]\(data:image\//g) || []).length;
+    const pics = (bundle.md.match(/\]\(data:(?:image|audio|video)\//g) || []).length;
     headers['x-share-gallery'] = headerB64(JSON.stringify({
       title: parsed.title, description: String(listing.description ?? parsed.description ?? '').slice(0, GALLERY_DESC_MAX), count: contentCount(parsed),
       lang: listing.lang || detectQuizLang(record.raw), key: keyText, subject: listing.subject || 'other', level: listing.level || '',
@@ -272,7 +272,7 @@ async function openSharedQuiz(id, keyText) {
 
 function renderSharedQuiz() {
   const { bundle, quiz } = state.sharedOpen;
-  const pictures = (bundle.md.match(/\]\(data:image\//g) || []).length;
+  const pictures = (bundle.md.match(/\]\(data:(?:image|audio|video)\//g) || []).length;
   const allowDownload = bundle.perms ? bundle.perms.download !== false : true;
   const allowReuse = bundle.perms ? bundle.perms.reuse !== false : true;
   const permNote = allowDownload && allowReuse
@@ -370,9 +370,11 @@ function makeZip(files) {
 function sharedZip(bundle, quiz) {
   const files = [];
   const seen = new Map();
-  const md = bundle.md.replace(/!\[([^\]]*)\]\((data:image\/(png|jpeg|webp|gif);base64,([A-Za-z0-9+/=]+))\)/g, (all, alt, data, type, payload) => {
+  const EXT = { 'image/jpeg': 'jpg', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/aac': 'aac', 'audio/ogg': 'ogg', 'audio/webm': 'weba', 'audio/wav': 'wav', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/ogg': 'ogv' };
+  const md = bundle.md.replace(/!\[([^\]]*)\]\((data:((?:image|audio|video)\/[a-z0-9]+);base64,([A-Za-z0-9+/=]+))\)/g, (all, alt, data, type, payload) => {
     if (!seen.has(data)) {
-      const name = `images/picture-${seen.size + 1}.${type === 'jpeg' ? 'jpg' : type}`;
+      const folder = type.startsWith('image/') ? 'images/picture' : type.startsWith('audio/') ? 'sounds/sound' : 'videos/video';
+      const name = `${folder}-${seen.size + 1}.${EXT[type] || type.split('/')[1]}`;
       seen.set(data, name);
       files.push({ name, data: Uint8Array.from(atob(payload), (char) => char.charCodeAt(0)) });
     }

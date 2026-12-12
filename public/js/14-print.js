@@ -11,7 +11,8 @@ function printVersion(quiz, opts, index) {
   const order = shuffleQ ? shuffleArray(quiz.questions.map((_, i) => i)) : quiz.questions.map((_, i) => i);
   return order.map((orig) => {
     const q = quiz.questions[orig];
-    if (isText(q)) return { ...q, orig, answer: (q.accepted || []).join(' / ') };
+    if (isText(q)) return { ...q, orig, answer: (q.accepted || []).map(qkRangeText).join(' / ') };
+    if (isSpecial(q)) { const copy = qkPrepare(q, opts.shuffleOptions && index > 0); return { ...copy, orig, answer: qkPrintAnswer(copy) }; } // order and match are always mixed up on paper
     const right = correctOf(q);
     const perm = opts.shuffleOptions && index > 0 ? shuffleArray(q.options.map((_, i) => i)) : q.options.map((_, i) => i);
     const options = perm.map((from) => q.options[from]);
@@ -24,7 +25,7 @@ function printSheetHTML(quiz, opts) {
   const versions = Array.from({ length: opts.versions }, (_, i) => printVersion(quiz, opts, i));
   const head = (letter) => `<header class="pt-head"><div><h1>${escapeHTML(quiz.title)}</h1>${quiz.description ? `<p>${escapeHTML(quiz.description)}</p>` : ''}</div>${opts.versions > 1 ? `<div class="pt-version">Version ${letter}</div>` : ''}</header>
     ${opts.nameLine ? '<div class="pt-name"><span>Name: <i></i></span><span>Class: <i></i></span><span>Date: <i></i></span></div>' : ''}`;
-  const papers = versions.map((list, v) => `<section class="pt-paper">${head(PRINT_LETTERS[v])}<ol class="pt-questions">${list.map((q) => `<li class="pt-q"><div class="pt-prompt">${richText(q.prompt)}${q.multi ? ' <em>(choose all that apply)</em>' : ''}</div>${q.image ? mediaHTML(q.image) : ''}${isText(q)
+  const papers = versions.map((list, v) => `<section class="pt-paper">${head(PRINT_LETTERS[v])}<ol class="pt-questions">${list.map((q) => `<li class="pt-q"><div class="pt-prompt">${richText(q.prompt)}${q.multi ? ' <em>(choose all that apply)</em>' : ''}</div>${q.image ? mediaHTML(q.image) : ''}${isSpecial(q) ? qkPrintHTML(q) : isText(q)
     ? '<div class="pt-line">Answer:<i></i></div>'
     : `<ol class="pt-options">${q.options.map((option, at) => `<li><span class="pt-box">${PRINT_LETTERS[at]}</span>${richText(option)}</li>`).join('')}</ol>`}</li>`).join('')}</ol></section>`).join('');
   const keys = opts.answerKey ? `<section class="pt-paper pt-key"><header class="pt-head"><div><h1>Answer key</h1><p>${escapeHTML(quiz.title)}</p></div></header>${versions.map((list, v) => `<div class="pt-key-version">${opts.versions > 1 ? `<h2>Version ${PRINT_LETTERS[v]}</h2>` : ''}<ol>${list.map((q) => `<li>${richText(q.answer)}${q.explanation && opts.explanations ? ` <span class="pt-why">${richText(q.explanation)}</span>` : ''}</li>`).join('')}</ol></div>`).join('')}</section>` : '';

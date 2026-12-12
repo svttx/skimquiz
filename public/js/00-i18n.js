@@ -10,11 +10,12 @@
    English costs nothing: no observer is attached. The chosen dictionary is kept in localStorage so it applies on load. */
 
 const I18N_LANGS = { en: 'English', kk: 'Қазақша', ru: 'Русский', ar: 'العربية', fr: 'Français', es: 'Español', pt: 'Português', de: 'Deutsch', tr: 'Türkçe', zh: '中文（简体）' };
-const I18N_VERSION = 16; // bump when a dictionary changes, so browsers fetch it again
+const I18N_VERSION = 20; // bump when a dictionary changes, so browsers fetch it again
 const I18N_ATTRS = ['placeholder', 'aria-label', 'title', 'alt'];
 // Elements whose text is quiz content or a person's name, never interface text.
 const I18N_SKIP = [
   'script', 'style', 'textarea', '#langSelect', 'pre', 'code', 'svg', '[translate="no"]', '[data-no-i18n]',
+  '.qk-order-text', '.qk-match-row > span', '.qk-match option:not([value=""])', '.qk-group-item', '.qk-chip', '.qk-cloud', '.qk-open-list', '.open-mark p',
   '.play-question', '.play-option-copy', '.flash-text', '.flash-front-small', '.preview-body', '#previewTitle',
   '.exam-question', '.exam-opt-text', '.exam-ov-text', '.exam-rev-text', '.exam-explain',
   '.end-review-q', '.end-review-why', '.end-review-line strong', '.slide-text', '.slide-list', '.slide-notes', '.slide-host-notes',

@@ -5,6 +5,60 @@ async function newKeyText() {
   const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 128 }, true, ['encrypt']);
   return b64(await crypto.subtle.exportKey('raw', key));
 }
+/* ---------- The teacher's phone as a remote ----------
+   The remote link holds the room key and a second secret only the teacher gets. The phone joins the room like a player under a
+   reserved name, proves the secret inside the sealed channel, and from then on is never a player: it gets the room's state and
+   can press Start, Next, Finish, lock the room, show the code or hide the leaderboard. Anyone without the secret who uses the
+   reserved name is simply never let in. */
+const REMOTE_NAME = '⚙ Remote';
+const hostRemoteLink = (host) => `${location.origin}/#remote=${host.code}.${host.keyText || ''}.${host.remoteSecret}`;
+function hostRemoteState(host) {
+  const q = host.lesson ? null : host.quiz.questions?.[host.questionIndex];
+  const live = host.status === 'live' || host.status === 'review';
+  const waiting = host.players.filter((p) => !host.answers?.[p.id]).map((p) => p.name).slice(0, 60);
+  return {
+    type: 'remote_state', title: host.quiz.title, code: host.code, status: host.status, lesson: Boolean(host.lesson), paced: Boolean(host.paced),
+    index: host.lesson ? host.slideIndex ?? -1 : host.questionIndex, total: host.lesson ? host.quiz.slides.length : host.quiz.questions?.length || 0,
+    players: host.players.length, answered: host.status === 'live' ? host.players.length - waiting.length : null,
+    prompt: live && q ? String(q.prompt).slice(0, 300) : '', answer: live && q ? String(answerText(q) || '').slice(0, 300) : '',
+    waiting: host.status === 'live' ? waiting : [], top: hostStandings(host).slice(0, 5).map((r) => ({ n: r.name, s: r.score })),
+    locked: Boolean(host.locked), lbHidden: Boolean(host.lbHidden), showCode: Boolean(host.showCode),
+    can: { start: Boolean($('#hostStartButton') && !$('#hostStartButton').disabled), next: Boolean($('#hostNextButton')), finish: Boolean($('#hostFinishButton')), nextLabel: $('#hostNextButton')?.textContent || '' },
+  };
+}
+function hostRemoteSync(host) {
+  if (!host?.remotes?.size) return;
+  const body = hostRemoteState(host);
+  const sig = JSON.stringify(body);
+  if (sig === host.remoteSig) return;
+  host.remoteSig = sig;
+  host.remotes.forEach((id) => hostSend(body, id));
+}
+function hostRemoteMessage(host, id, data) {
+  if (data?.type === 'remote_hello') {
+    if (!host.remotePending?.has(id) || typeof data.s !== 'string' || data.s !== host.remoteSecret) return;
+    host.remotePending.delete(id);
+    (host.remotes ||= new Set()).add(id);
+    host.remoteSig = '';
+    toast('Your phone is connected as a remote.', 'success');
+    scheduleHostRender();
+    hostSend(hostRemoteState(host), id);
+    return;
+  }
+  if (data?.type !== 'remote_cmd' || !host.remotes?.has(id)) return;
+  const press = (sel) => { const button = $(sel); if (button && !button.disabled) button.click(); };
+  if (data.cmd === 'start') press('#hostStartButton');
+  else if (data.cmd === 'next') press('#hostNextButton');
+  else if (data.cmd === 'finish') press('#hostFinishButton');
+  else if (data.cmd === 'lock') hostToggleLock();
+  else if (data.cmd === 'code') { host.showCode = !host.showCode; renderHostPanel(); }
+  else if (data.cmd === 'lb') { host.lbHidden = !host.lbHidden; renderHostPanel(); }
+  window.setTimeout(() => { if (state.host === host) { host.remoteSig = ''; hostRemoteSync(host); } }, 150);
+}
+function hostRemoteBoxHTML(host) {
+  if (!host.remoteOpen) return '';
+  return `<div class="remote-box panel"><div><strong>Use your phone as a remote</strong><p class="muted small">Scan this with your own phone. It can start the quiz, move to the next question and show who still has to answer. Keep it to yourself: anyone with this code can move the quiz on.</p>${host.remoteQr ? `<div class="qr" role="img" aria-label="QR code for the remote">${host.remoteQr}</div>` : ''}<div class="actions"><button class="small-button" type="button" data-remote-copy>Copy remote link</button><button class="small-button" type="button" data-remote-toggle>Close</button></div></div></div>`;
+}
 const hostJoinLink = (host) => `${location.origin}/#join=${host.code}${host.keyText ? `.${host.keyText}` : ''}`;
 
 const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -71,6 +125,7 @@ async function hostLiveQuiz() {
       // A second key, kept only by the teacher, seals the saved copy of the game (hostSaveGame), so players who know the room key
       // still cannot read it, and neither can the server.
       state.host.resumeKey = await newKeyText();
+      state.host.remoteSecret = await newKeyText();
       countTeacherUse();
     } catch { state.host.keyText = ''; state.host.ck = null; state.host.joinHash = ''; }
   }
@@ -407,7 +462,7 @@ function hostQuestionMessage(host, index = host.questionIndex) {
   const question = host.quiz.questions[index];
   const info = question.image ? host.images[question.image.id] : null;
   const image = info ? { id: question.image.id, alt: question.image.alt, relay: info.relay, p2p: Boolean(host.bundle) } : null;
-  return { type: 'question', index, total: host.quiz.questions.length, prompt: question.prompt, options: question.options, seconds: host.quiz.secondsPerQuestion, pre: Math.max(0, (host.opensAt || 0) - Date.now()), anim: host.quiz.animation || '', left: host.endsAt ? Math.max(0, host.endsAt - Date.now()) : null, image, ...(isMulti(question) ? { multi: true } : {}), ...(isText(question) ? { kind: 'text' } : {}), ...(gameUsed(host.rules) ? { rules: host.rules } : {}), ...(host.revealEnd ? { hide: true } : {}) };
+  return { type: 'question', index, total: host.quiz.questions.length, prompt: question.prompt, options: question.options, seconds: host.quiz.secondsPerQuestion, pre: Math.max(0, (host.opensAt || 0) - Date.now()), anim: host.quiz.animation || '', left: host.endsAt ? Math.max(0, host.endsAt - Date.now()) : null, image, ...(isMulti(question) ? { multi: true } : {}), ...(isText(question) ? { kind: 'text' } : {}), ...(isSpecial(question) ? qkPublic(question) : {}), ...(gameUsed(host.rules) ? { rules: host.rules } : {}), ...(host.revealEnd ? { hide: true } : {}) };
 }
 
 function hostOnHub(raw) {
@@ -417,6 +472,7 @@ function hostOnHub(raw) {
   if (!host) return;
   if (message.t === 'moved') { host.moved = true; return; }
   if (message.t === 'join') {
+    if (message.name === REMOTE_NAME && !host.players.some((player) => player.id === message.id)) { (host.remotePending ||= new Set()).add(message.id); return; } // waits for the remote secret
     if (!host.players.some((player) => player.id === message.id)) {
       if (host.roster) {
         // Class list: wait until the player picks their name and types their code (hostClaim in 07c-modes.js).
@@ -430,6 +486,7 @@ function hostOnHub(raw) {
     }
     hostAdmit(host, message.id);
   } else if (message.t === 'leave') {
+    if (host.remotes?.delete(message.id) || host.remotePending?.delete(message.id)) return;
     hostP2PDrop(message.id);
     hostGameDrop(message.id);
     host.rate?.delete(message.id);
@@ -442,6 +499,7 @@ function hostOnHub(raw) {
   } else if (message.t === 'p') {
     // Checked before decrypting, and nothing is redrawn for a message that changes nothing (lan-hub.mjs has no throttle).
     if (!hostPlayerAllowed(host, message.id)) return;
+    if (host.remotes?.has(message.id) || host.remotePending?.has(message.id)) { unseal(host.ck, message.d).then((data) => { if (state.host === host) hostRemoteMessage(host, message.id, data); }).catch(() => {}); return; }
     unseal(host.ck, message.d).then((data) => {
       if (state.host !== host) return;
       if (data?.type === 'claim') { if (host.roster && hostClaim(host, message.id, data.sid, data.code)) scheduleHostRender(); return; }
@@ -599,12 +657,13 @@ function hostResultsCSV(format = 'csv') {
   const head = ['Rank', 'Nickname', ...(host.teams ? ['Team'] : []), 'Points', 'Correct', 'Answered', ...questions.map((q, i) => `Q${i + 1}`)];
   const rows = hostStandings(host).map((row) => {
     const log = host.log[row.id] || [];
-    const marks = questions.map((q, i) => (log[i] == null ? '' : choiceOk(q, log[i]) ? 1 : 0));
+    // Right (1) or wrong (0); polls, open answers and word clouds keep what the player wrote or picked.
+    const marks = questions.map((q, i) => (log[i] == null ? '' : !isScored(q) ? qkChoiceText(q, log[i]) : choiceOk(q, log[i]) ? 1 : 0));
     return [row.rank, row.name, ...(host.teams ? [row.team != null ? TEAM_NAMES[row.team] : ''] : []), row.score, marks.filter((m) => m === 1).length, marks.filter((m) => m !== '').length, ...marks];
   });
   const pct = questions.map((q, i) => {
     const got = host.players.map((p) => (host.log[p.id] || [])[i]).filter((a) => a != null);
-    return got.length ? `${Math.round((100 * got.filter((a) => choiceOk(q, a)).length) / got.length)}%` : '';
+    return got.length && isScored(q) ? `${Math.round((100 * got.filter((a) => choiceOk(q, a)).length) / got.length)}%` : '';
   });
   const blank = host.teams ? ['', '', '', '', '', ''] : ['', '', '', '', ''];
   const prompts = questions.map((q) => String(q.prompt || '').slice(0, 200));
@@ -628,13 +687,14 @@ function hostReveal() {
   const question = host.quiz.questions[host.questionIndex];
   const duration = host.quiz.secondsPerQuestion * 1000;
   // Anonymous vote counts for the teacher's bar chart: per option, or right/wrong for a typed answer. Never sent to players.
-  const stat = { right: 0, got: 0, total: host.players.length, counts: isText(question) ? null : question.options.map(() => 0) };
+  const stat = { right: 0, got: 0, total: host.players.length, counts: isText(question) || (isSpecial(question) && question.kind !== 'poll') ? null : question.options.map(() => 0), texts: question.kind === 'open' || question.kind === 'cloud' ? [] : null };
   for (const player of host.players) {
     const answer = host.answers[player.id];
     const ok = choiceOk(question, answer?.optionIndex);
     (host.log[player.id] ||= [])[host.questionIndex] = answer ? answer.optionIndex : null;
     if (answer && stat.counts) choiceList(answer.optionIndex).forEach((index) => { if (index < stat.counts.length) stat.counts[index] += 1; });
-    player.fx = scoreAnswer(host.rules, hostPS(host, player), { answered: Boolean(answer), ok, elapsed: answer ? answer.elapsed : 0, duration, armed: answer?.pu, part: host.rules.pts?.partial && answer ? partialCredit(question, answer.optionIndex) : 0 });
+    if (answer && stat.texts) stat.texts.push(String(answer.optionIndex));
+    player.fx = scoreAnswer(host.rules, hostPS(host, player), { answered: Boolean(answer), ok, elapsed: answer ? answer.elapsed : 0, duration, armed: answer?.pu, part: host.rules.pts?.partial && answer ? partialCredit(question, answer.optionIndex) : 0, neutral: !isScored(question) });
     player.score = addPoints(player.score, player.fx.gained);
     if (ok) stat.right += 1;
     if (answer) stat.got += 1;
@@ -652,7 +712,7 @@ function hostReveal() {
     host.scores.forEach((entry, idx) => places.set(entry.id, idx && entry.score === host.scores[idx - 1].score ? places.get(host.scores[idx - 1].id) : idx + 1));
     host.players.forEach((player) => hostSend({ type: 'me', index: host.questionIndex, ...player.fx, score: player.score, place: places.get(player.id) || 1, of: host.players.length }, player.id));
   }
-  host.revealMsg = host.revealEnd ? { type: 'reveal', hidden: true, nextIn: pause, last: host.questionIndex + 1 >= host.quiz.questions.length, index: host.questionIndex, total: host.quiz.questions.length } : { type: 'reveal', nextIn: pause, last: host.questionIndex + 1 >= host.quiz.questions.length, index: host.questionIndex, total: host.quiz.questions.length, prompt: question.prompt, options: question.options, ...(isText(question) ? { accepted: question.accepted } : {}), correctIndex: question.correctIndex, correctIndexes: correctOf(question), explanation: question.explanation, scores: host.scores, teams: hostTeamBoard(host) };
+  host.revealMsg = host.revealEnd ? { type: 'reveal', hidden: true, nextIn: pause, last: host.questionIndex + 1 >= host.quiz.questions.length, index: host.questionIndex, total: host.quiz.questions.length } : { type: 'reveal', nextIn: pause, last: host.questionIndex + 1 >= host.quiz.questions.length, index: host.questionIndex, total: host.quiz.questions.length, prompt: question.prompt, options: question.options, ...(isText(question) ? { accepted: question.accepted } : {}), ...(isSpecial(question) ? { kind: question.kind, answer: answerText(question), ...(isScored(question) ? {} : { unscored: true }) } : {}), correctIndex: question.correctIndex, correctIndexes: correctOf(question), explanation: question.explanation, scores: host.scores, teams: hostTeamBoard(host) };
   hostSend(host.revealMsg);
   if (pause) {
     // Automatic pause before the next question (or the final results). The teacher can still skip it with the button.
@@ -668,8 +728,9 @@ function hostRevealChartHTML(host) {
   const stat = host.qStats[host.questionIndex];
   if (!question || !stat) return '';
   const blank = Math.max(0, stat.total - stat.got);
-  const rows = isText(question)
-    ? [{ label: ico('check', 'ico-s'), text: `Correct (${question.accepted.join(' / ')})`, n: stat.right, ok: true }, { label: ico('x', 'ico-s'), text: 'Wrong', n: stat.got - stat.right, ok: false }]
+  if (stat.texts) return qkTextsHTML(question, stat.texts);
+  const rows = isText(question) || (isSpecial(question) && question.kind !== 'poll')
+    ? [{ label: ico('check', 'ico-s'), text: `Correct (${answerText(question)})`, n: stat.right, ok: true }, { label: ico('x', 'ico-s'), text: 'Wrong', n: stat.got - stat.right, ok: false }]
     : question.options.map((text, index) => ({ label: String.fromCharCode(65 + index), text, n: stat.counts?.[index] || 0, ok: correctOf(question).includes(index), k: index % 6 }));
   if (blank) rows.push({ label: '–', text: 'No answer', n: blank, ok: false, none: true });
   const max = Math.max(1, ...rows.map((row) => row.n));
@@ -677,11 +738,27 @@ function hostRevealChartHTML(host) {
 }
 
 // Top three on the final screen: nickname and points only, 2nd / 1st / 3rd like a podium.
+// With teams, the teams get their own podium first (average points, so a big team has no head start).
+function hostTeamPodiumHTML(host) {
+  const teams = hostTeamBoard(host);
+  if (!teams?.length || teams.length < 2) return '';
+  const top = teams.slice(0, 3).map((row, i) => ({ ...row, rank: i > 0 && row.score === teams[i - 1].score ? i : i + 1, team: Number(row.id.slice(5)) }));
+  const order = top.length === 2 ? [top[1], top[0]] : [top[1], top[0], top[2]];
+  return `<div class="podium podium-teams${top.length === 2 ? ' podium-two' : ''}" aria-label="Team podium">${order.map((row, slot) => (row ? `<div class="podium-slot p${Math.min(3, row.rank)} team-${row.team}" data-slot="${slot}"><span class="podium-place">${ordinal(row.rank)}</span><strong class="podium-name">${escapeHTML(row.name)}</strong><span class="podium-score">${row.score.toLocaleString()} pts average</span><span class="podium-block"></span></div>` : '<div class="podium-slot empty"></div>')).join('')}</div>`;
+}
+
 function hostPodiumHTML(host) {
   const top = hostStandings(host).slice(0, 3);
   if (!top.length) return '';
-  const order = [top[1], top[0], top[2]];
-  return `<div class="podium" aria-label="Top three">${order.map((row, slot) => (row ? `<div class="podium-slot p${row.rank > 3 ? 3 : row.rank}" data-slot="${slot}"><span class="podium-place">${ordinal(row.rank)}</span><strong class="podium-name">${escapeHTML(row.name)}</strong><span class="podium-score">${row.score.toLocaleString()} pts</span><span class="podium-block"></span></div>` : '<div class="podium-slot empty"></div>')).join('')}</div>`;
+  const html = host.teams ? hostTeamPodiumHTML(host) + hostPlayerPodiumHTML(top) : hostPlayerPodiumHTML(top);
+  // The rise animation plays once, the first time the final screen is drawn (later redraws show it as it is).
+  const first = !host.podiumDrawn;
+  host.podiumDrawn = true;
+  return first ? html.replace(/class="podium((?: podium-teams)?(?: podium-two)?)"/g, (all, more) => `class="podium${more} podium-anim"`) : html;
+}
+function hostPlayerPodiumHTML(top) {
+  const order = top.length === 2 ? [top[1], top[0]] : [top[1], top[0], top[2]];
+  return `<div class="podium${top.length === 2 ? ' podium-two' : ''}" aria-label="Top three">${order.map((row, slot) => (row ? `<div class="podium-slot p${row.rank > 3 ? 3 : row.rank}" data-slot="${slot}"><span class="podium-place">${ordinal(row.rank)}</span><strong class="podium-name">${escapeHTML(row.name)}</strong><span class="podium-score">${row.score.toLocaleString()} pts</span><span class="podium-block"></span></div>` : '<div class="podium-slot empty"></div>')).join('')}</div>`;
 }
 
 function hostBreakText(host) {
@@ -768,6 +845,7 @@ function hostUpdateAnswered(host) {
   const meta = $('#hostAnsweredMeta');
   if (meta) meta.textContent = hostQuestionMetaText(host);
   else scheduleHostRender();
+  hostRemoteSync(host);
 }
 
 // Coalesces bursts of joins, leaves or student-paced answers into at most one DOM rebuild per animation frame.
@@ -815,6 +893,7 @@ function renderHostPanel() {
     ${hostModeNote(host)}
     ${hostDirectNote(host)}
     ${hostImageNote(host)}
+    ${host.remoteSecret && !host.lesson ? `<p class="room-code-help"><button class="small-button" type="button" data-remote-toggle aria-expanded="${Boolean(host.remoteOpen)}">${host.remotes?.size ? 'Phone remote connected' : 'Use your phone as a remote'}</button></p>${hostRemoteBoxHTML(host)}` : ''}
     ${host.lesson ? lessonSlideHTML(host) : host.currentPrompt ? `<div class="host-question-info"><strong>${richText(host.currentPrompt)}</strong>${host.currentImage ? mediaHTML(host.currentImage, 'Image not found on this device.') : ''}<span id="hostAnsweredMeta">${escapeHTML(hostQuestionMetaText(host))}</span></div>` : ''}
     ${!host.lesson && host.status === 'review' && !host.revealEnd ? hostRevealChartHTML(host) : ''}
     ${!host.lesson && host.status === 'finished' ? hostPodiumHTML(host) : ''}
@@ -822,6 +901,14 @@ function renderHostPanel() {
     <div class="host-controls"><span class="host-status">${escapeHTML(statusLabel)}<span id="hostBreakNote">${escapeHTML(hostBreakText(host))}</span></span><div class="heading-actions">${host.resumeKey && host.opened && host.status !== 'finished' ? '<button class="small-button" type="button" id="hostContinueButton" title="Take this game over on another phone or computer">Continue on another device</button>' : ''}${host.lesson ? '' : `<label class="check-row" style="font-size:13px;font-weight:600"><input type="checkbox" id="hostKeepDetails"${host.keepDetails !== false ? ' checked' : ''}><span>Store details (default)</span></label>`}${control}${!host.lesson && (host.status === 'finished' || host.qStats.some(Boolean)) ? '<button class="button" id="hostXlsxButton" type="button">Download results (Excel)</button><button class="button" id="hostCsvButton" type="button">CSV</button>' : ''}<button class="button button-secondary" id="hostEndButton">${host.status === 'finished' ? 'Close session' : 'Stop live session'}</button></div></div>
   </div>`;
   hydrateMedia($('#hostStage'));
+  hostRemoteSync(host);
+  $('[data-remote-toggle]', $('#hostStage'))?.addEventListener('click', () => {
+    host.remoteOpen = !host.remoteOpen;
+    if (host.remoteOpen && !host.remoteQr) loadQr().then((makeQr) => { if (state.host === host) { host.remoteQr = makeQr(hostRemoteLink(host)); renderHostPanel(); } }).catch(() => {});
+    renderHostPanel();
+  });
+  $$('[data-remote-toggle]', $('#hostStage')).slice(1).forEach((button) => button.addEventListener('click', () => { host.remoteOpen = false; renderHostPanel(); }));
+  $('[data-remote-copy]', $('#hostStage'))?.addEventListener('click', () => navigator.clipboard?.writeText(hostRemoteLink(host)).then(() => toast('Remote link copied. Open it only on your own phone.', 'success')));
   if (lbScroll) { const box = $('#hostStage .lb-scroll'); if (box) box.scrollTop = lbScroll; }
   $('[data-lb-toggle]')?.addEventListener('click', () => { host.lbHidden = !host.lbHidden; renderHostPanel(); });
   $('[data-code-toggle]')?.addEventListener('click', () => { host.showCode = !host.showCode; renderHostPanel(); });
@@ -890,7 +977,7 @@ function exitHost() {
 const HOST_RESUME_KEY = 'skimquiz-host-resume';
 const HOST_SAVE_EVERY_MS = 4000;
 // Things that cannot or should not be saved: connections, timers, pictures, crypto keys and per-connection bookkeeping.
-const HOST_SKIP = new Set(['ws', 'direct', 'images', 'bundle', 'timer', 'tick', 'raf', 'sendQueue', 'rate', 'pending', 'ck', 'p2p', 'linkTries', 'qrSvg', 'qrFor', 'saveTimer', 'saving', 'savedAt', 'opened', 'tries', 'resumeStatus', 'game', 'games']);
+const HOST_SKIP = new Set(['ws', 'direct', 'images', 'bundle', 'timer', 'tick', 'raf', 'sendQueue', 'rate', 'pending', 'ck', 'p2p', 'linkTries', 'qrSvg', 'qrFor', 'saveTimer', 'saving', 'savedAt', 'opened', 'tries', 'resumeStatus', 'game', 'games', 'remotes', 'remotePending', 'remoteQr', 'remoteSig', 'remoteOpen']);
 
 function hostResumeRecord(host) {
   return { code: host.code, token: host.token, keyText: host.keyText, resumeKey: host.resumeKey, expiresAt: host.expiresAt, title: host.quiz?.title || '', at: Date.now() };

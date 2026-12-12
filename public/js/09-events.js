@@ -167,6 +167,7 @@ function bindEvents() {
   $('#joinForm').addEventListener('submit', async (event) => { event.preventDefault(); await ensurePlayer(); joinLiveRoom(event); });
   $('#dashJoin').addEventListener('submit', (event) => { event.preventDefault(); $('#roomCode').value = $('#dashCode').value; setView('join'); $('#playerName').focus(); ensurePlayer(); });
   $('#librarySearch').addEventListener('input', renderLibrary);
+  $('#libraryFolders')?.addEventListener('click', (event) => { const chip = event.target.closest('[data-folder]'); if (!chip) return; state.libraryFolder = chip.dataset.folder; renderLibrary(); });
   $('#clearLibraryButton').addEventListener('click', async () => {
     if (!window.confirm('Delete every quiz saved in this browser? This cannot be undone.')) return;
     await dbTransaction('readwrite', (store) => store.clear());
@@ -183,6 +184,7 @@ function bindEvents() {
     state.localRun = null;
     setView('dashboard');
   });
+  $('#exitRemoteButton')?.addEventListener('click', () => setView('dashboard'));
   $('#exitLiveButton')?.addEventListener('click', () => { if (activeSession()) setView('dashboard'); else leaveLiveRoom(); });
   // Closing the tab or refreshing in the middle of a quiz: warn first, and a homework run still reaches the leaderboard.
   window.addEventListener('beforeunload', (event) => { if (activeSession()) { event.preventDefault(); event.returnValue = ''; } });
@@ -222,7 +224,9 @@ function bindEvents() {
     } else if (actionName === 'share') {
       await ensureShare();
       await openShareDialog(id);
-    } else if (actionName === 'delete' && window.confirm('Delete this quiz from your local library?')) await deleteQuiz(id);
+    } else if (actionName === 'duplicate') await duplicateQuiz(id);
+    else if (actionName === 'folder') await moveQuizToFolder(id);
+    else if (actionName === 'delete' && window.confirm('Delete this quiz from your local library?')) await deleteQuiz(id);
   });
   window.addEventListener('online', updateConnection);
   window.addEventListener('offline', updateConnection);

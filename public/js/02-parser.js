@@ -113,10 +113,11 @@ function parseExamConfig(meta = {}) {
     stageLock: bool(meta.exam_stage_lock ?? meta.stageLock, true),
   };
 }
-const correctOf = (q) => (isText(q) ? [] : Array.isArray(q.correctIndexes) && q.correctIndexes.length ? q.correctIndexes : [q.correctIndex]);
+const correctOf = (q) => (isText(q) || isSpecial(q) ? [] : Array.isArray(q.correctIndexes) && q.correctIndexes.length ? q.correctIndexes : [q.correctIndex]);
 const isMulti = (q) => correctOf(q).length > 1;
 // Network input is data: returns a clean choice, or null when it is not a valid answer for this question.
 function cleanChoice(q, choice) {
+  if (isSpecial(q)) return qkClean(q, choice);
   if (isText(q)) { const text = typeof choice === 'string' ? choice.replace(/\s+/g, ' ').trim().slice(0, 160) : ''; return text || null; }
   const count = q.options.length;
   const list = choiceList(choice);
@@ -125,15 +126,16 @@ function cleanChoice(q, choice) {
   return isMulti(q) ? set : set.length === 1 ? set[0] : null;
 }
 function choiceOk(q, choice) {
+  if (isSpecial(q)) return qkOk(q, choice);
   const clean = cleanChoice(q, choice);
   if (clean === null) return false;
-  if (isText(q)) { const typed = normText(clean); return (q.accepted || []).some((answer) => normText(answer) === typed); }
+  if (isText(q)) return typedMatches(q.accepted || [], clean); // exact text, or a number inside "9.8 ± 0.1" / "9.7..9.9"
   const picked = choiceList(clean);
   const right = correctOf(q);
   return picked.length === right.length && picked.every((value, index) => value === right[index]);
 }
-const answerText = (q) => (isText(q) ? (q.accepted || []).join(' / ') : correctOf(q).map((index) => q.options[index]).join(', '));
-const answerLineHTML = (q) => `The correct answer${isMulti(q) ? 's are' : ' is'} <strong>${richText(answerText(q))}</strong>.`;
+const answerText = (q) => (isSpecial(q) ? qkAnswerText(q) : isText(q) ? (q.accepted || []).map(qkRangeText).join(' / ') : correctOf(q).map((index) => q.options[index]).join(', '));
+const answerLineHTML = (q) => (isSpecial(q) ? (isScored(q) ? `The right answer: <strong>${richText(answerText(q))}</strong>.` : q.kind === 'open' && answerText(q) ? `A good answer: <strong>${richText(answerText(q))}</strong>.` : '') : `The correct answer${isMulti(q) ? 's are' : ' is'} <strong>${richText(answerText(q))}</strong>.`);
 // Options that read the same (ignoring case, spacing and end punctuation) cannot be told apart. Returns groups of option indexes, e.g. [[1, 3]].
 const sameOptionKey = (text) => String(text ?? '').toLowerCase().replace(/\s+/g, ' ').replace(/[\s.!?,;:]+$/g, '').trim();
 function duplicateOptions(options) {
@@ -163,7 +165,7 @@ function parseMarkdownQuiz(source) {
   if (typeof source !== 'string' || !source.trim()) throw new Error('The quiz is empty.');
   if (!looksMarkdown(source)) source = plainToMarkdown(source);
   // Embedded images (data: URIs) do not count towards the 250 KB text limit; each is capped on its own.
-  const textLength = source.includes('data:image/') ? source.length - (source.match(/data:image\/[^)\s]+/g) || []).reduce((sum, item) => sum + item.length, 0) : source.length;
+  const textLength = /data:(image|audio|video)\//.test(source) ? source.length - (source.match(/data:(?:image|audio|video)\/[^)\s]+/g) || []).reduce((sum, item) => sum + item.length, 0) : source.length;
   if (textLength > 250000) throw new Error('This quiz is larger than 250 KB. Please split it into smaller files.');
   if (source.length > 40000000) throw new Error('This file is larger than 40 MB. Please split it into smaller files.');
   const { metadata, body } = parseFrontmatter(source.replace(/^\uFEFF/, ''));
@@ -186,7 +188,23 @@ function parseMarkdownQuiz(source) {
     let explanation = '';
     let topic = '';
     let image = null;
+    // Other question types (js/02d-kinds.js): a "> Type:" line; their "- ..." lines are items and "= ..." lines are kept whole.
+    const typeLine = lines.find((line) => /^\s*>\s*Type:/i.test(line));
+    const kind = typeLine ? qkKindName(typeLine.replace(/^\s*>\s*Type:/i, '')) : '';
+    if (typeLine && !kind && !/^\s*>\s*Type:\s*(choice|multiple[ -]?choice|text|typed|number)\s*$/i.test(typeLine)) throw new Error(`Question ${index + 1}: unknown type "${typeLine.replace(/^\s*>\s*Type:\s*/i, '').trim()}". Use poll, order, match, groups, blanks, open, cloud or hotspot.`);
+    const items = [];
+    const eqs = [];
+    let groupsLine = '';
     for (const line of lines) {
+      if (/^\s*>\s*Type:/i.test(line)) continue;
+      if (kind) {
+        const groupsMatch = line.match(/^\s*>\s*Groups:\s*(.*)$/i);
+        if (groupsMatch) { groupsLine = groupsMatch[1]; continue; }
+        const item = line.match(/^\s*[-*]\s+(?:\[[ xX]\]\s+)?(.+?)\s*$/);
+        if (item) { if (items.length < 40) items.push(item[1]); continue; }
+        const eq = line.match(/^\s*=\s*(.+?)\s*$/);
+        if (eq) { if (eqs.length < 10) eqs.push(eq[1]); continue; }
+      }
       const option = line.match(/^\s*[-*]\s+\[([ xX])\]\s+(.+?)\s*$/);
       if (option) {
         options.push({ text: cleanText(option[2]), correct: option[1].toLowerCase() === 'x' });
@@ -223,6 +241,10 @@ function parseMarkdownQuiz(source) {
     }
     const prompt = rawHeading + (promptLines.length ? ` ${promptLines.join(' ')}` : '');
     if (!prompt) throw new Error(`Question ${index + 1} has no text.`);
+    if (kind) {
+      const hidden = eqs.includes(QK_HIDDEN) || items.some((text) => /=\s*\?\s*$/.test(text));
+      return { ...qkBuild(kind, { prompt, items, eqs, groupsLine, image, hidden }, index + 1), explanation, topic, image };
+    }
     if (accepted.length) {
       if (options.length) throw new Error(`Question ${index + 1} mixes options and typed answers (= lines). Use one or the other.`);
       if (accepted.length > MAX_ACCEPTED) throw new Error(`Question ${index + 1} can accept up to ${MAX_ACCEPTED} typed answers.`);

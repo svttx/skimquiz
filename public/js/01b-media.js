@@ -18,7 +18,12 @@ const MEDIA_KEEP_LIMIT = 2 * 1024 * 1024; // bytes: largest image kept on this d
 const MEDIA_PICK_LIMIT = 12 * 1024 * 1024; // bytes: largest file the picker accepts before shrinking it
 const MEDIA_MAX_SIDE = 1280; // px: longest side after shrinking
 const MEDIA_ID = /^m[a-z0-9]{4,20}$/;
-const MEDIA_DATA = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/;
+const MEDIA_DATA = /^data:(image\/(png|jpeg|webp|gif)|audio\/(mpeg|mp4|ogg|webm|wav|aac)|video\/(mp4|webm|ogg));base64,[A-Za-z0-9+/]+={0,2}$/;
+const MEDIA_PREFIX = /^data:(image\/(png|jpeg|webp|gif)|audio\/(mpeg|mp4|ogg|webm|wav|aac)|video\/(mp4|webm|ogg));base64,/;
+const MEDIA_IN_TEXT = /\]\((data:(?:image|audio|video)\/[^)\s]+)\)/g; // a picture, sound or video carried inside a quiz file
+const MEDIA_AV_LIMIT = 15 * 1024 * 1024; // bytes: largest sound or video (a shared quiz or homework is 25 MB at most, and the file grows by a third when encoded)
+const mediaKindOf = (data) => (/^data:audio\//.test(data) ? 'audio' : /^data:video\//.test(data) ? 'video' : 'image');
+const mediaKinds = new Map(); // id -> 'image' | 'audio' | 'video'
 // Memory: a picture is held as a data: URI (base64 text, about 1.4x the file) only until it has a blob: URL. Once it has one, the
 // text is dropped if the picture can be read again (saved in IndexedDB) or is a live picture nobody re-reads (mediaStored).
 const mediaCache = new Map(); // id -> data: URI, short-lived
@@ -30,9 +35,14 @@ const dataBytes = (data) => {
   const body = data.length - data.indexOf(',') - 1;
   return Math.floor((body * 3) / 4) - (data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0);
 };
-const validImageData = (data, maxBytes = MEDIA_KEEP_LIMIT) => typeof data === 'string' && data.length <= Math.ceil((maxBytes * 4) / 3) + 40 && MEDIA_DATA.test(data);
+// A picture (2 MB at most unless a smaller limit is asked for), or a sound or video (15 MB at most).
+const validImageData = (data, maxBytes) => {
+  if (typeof data !== 'string') return false;
+  const limit = maxBytes || (/^data:(audio|video)\//.test(data) ? MEDIA_AV_LIMIT : MEDIA_KEEP_LIMIT);
+  return data.length <= Math.ceil((limit * 4) / 3) + 40 && MEDIA_DATA.test(data);
+};
 const formatBytes = (bytes) => (bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
-const mediaNote = (bytes) => `${formatBytes(bytes)} · ${bytes <= MEDIA_EMBED_LIMIT ? 'saved in the .md' : 'stays on this device only (over 500 KB, not written into the .md)'}`;
+const mediaNote = (bytes) => `${formatBytes(bytes)} · ${bytes <= MEDIA_EMBED_LIMIT ? 'saved in the .md' : 'stays on this device only (over 500 KB, not written into the .md; shared links and homework still carry it)'}`;
 
 // Short, stable id from the image bytes (a plain hash: WebCrypto is unavailable on http, and this is not a security feature).
 function mediaId(data) {
@@ -65,6 +75,7 @@ function rememberMedia(id, data) {
   }
   mediaCache.set(id, data);
   mediaSize.set(id, dataBytes(data));
+  mediaKinds.set(id, mediaKindOf(data));
 }
 
 function dropMedia(id) {
@@ -79,7 +90,7 @@ function dropMedia(id) {
 // Revokes blob: URLs for stored pictures that have left the DOM so decoded image bitmaps are freed; hydrateMedia reloads them if needed.
 function releaseIdleMedia() {
   if (!mediaUrls.size) return;
-  const active = new Set($$('img[data-media]').map((img) => img.dataset.media));
+  const active = new Set($$('[data-media]').map((el) => el.dataset.media));
   for (const [id, url] of mediaUrls) {
     if (!active.has(id) && mediaStored.has(id) && !id.includes(':')) {
       URL.revokeObjectURL(url);
@@ -113,9 +124,9 @@ function idbRun(storeName, mode, operation) {
 }
 
 async function saveMedia(data, id = mediaId(data)) {
-  if (!validImageData(data)) throw new Error('That is not a PNG, JPEG, WebP or GIF image of 2 MB or less.');
+  if (!validImageData(data)) throw new Error('That is not a PNG, JPEG, WebP or GIF image of 2 MB or less, or a sound or video of 15 MB or less.');
   try { await idbRun(MEDIA_STORE, 'readwrite', (store) => store.put({ id, data, bytes: dataBytes(data) })); }
-  catch (error) { throw new Error(error?.name === 'QuotaExceededError' ? 'This browser is out of storage space for images.' : `Could not save the image: ${error.message}`); }
+  catch (error) { throw new Error(error?.name === 'QuotaExceededError' ? 'This browser is out of storage space for pictures, sounds and videos.' : `Could not save it: ${error.message}`); }
   mediaStored.add(id);
   rememberMedia(id, data);
   return id;
@@ -127,9 +138,10 @@ async function getMedia(id, keep = false) {
   if (!state.db || id.includes(':')) return null; // live:ID pictures are never in IndexedDB
   try {
     const record = await idbRun(MEDIA_STORE, 'readonly', (store) => store.get(id));
-    if (record && /^data:image\/(png|jpeg|webp|gif);base64,/.test(record.data || '')) {
+    if (record && MEDIA_PREFIX.test(record.data || '')) {
       mediaStored.add(id);
       mediaSize.set(id, dataBytes(record.data));
+      mediaKinds.set(id, mediaKindOf(record.data));
       if (keep) rememberMedia(id, record.data);
       return record.data;
     }
@@ -190,8 +202,26 @@ const loadPicture = (file) => new Promise((resolve, reject) => {
 // unavailable) at the best quality that fits in 500 KB. The smaller of the original and the re-encoded copy is kept.
 // Images of 64 KB or less are kept as they are. An animated GIF is kept as it is (2 MB at most) so it keeps animating;
 // a bigger GIF is turned into a still picture.
+// Sounds and videos are kept as they are (no re-encoding in the browser), 15 MB at most.
+const AV_TYPES = { 'audio/mpeg': 'audio/mpeg', 'audio/mp3': 'audio/mpeg', 'audio/mp4': 'audio/mp4', 'audio/x-m4a': 'audio/mp4', 'audio/m4a': 'audio/mp4', 'audio/aac': 'audio/aac', 'audio/ogg': 'audio/ogg', 'audio/webm': 'audio/webm', 'audio/wav': 'audio/wav', 'audio/x-wav': 'audio/wav', 'audio/wave': 'audio/wav', 'video/mp4': 'video/mp4', 'video/webm': 'video/webm', 'video/ogg': 'video/ogg', 'video/quicktime': '' };
+const AV_EXT = { mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg', wav: 'audio/wav', weba: 'audio/webm', mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', ogv: 'video/ogg' };
+function avType(file) {
+  const declared = String(file.type || '').toLowerCase().split(';')[0];
+  if (declared in AV_TYPES) return AV_TYPES[declared];
+  return AV_EXT[String(file.name || '').toLowerCase().split('.').pop()] || '';
+}
+async function prepareSound(file) {
+  const type = avType(file);
+  if (String(file.type).toLowerCase() === 'video/quicktime') throw new Error('iPhone .mov videos cannot be played on every device. Save or share it as MP4 first.');
+  if (!type) throw new Error('Choose an MP3, M4A, OGG, WAV or WebM sound, or an MP4 or WebM video.');
+  if (file.size > MEDIA_AV_LIMIT) throw new Error(`That file is ${formatBytes(file.size)}. Sounds and videos can be 15 MB at most: trim it or lower its quality first.`);
+  const data = (await readDataURL(file)).replace(/^data:[^;,]*(;[^;,]*)*;base64,/, `data:${type};base64,`);
+  if (!validImageData(data)) throw new Error('Could not read that file.');
+  return data;
+}
 async function prepareImage(file) {
-  if (!/^image\/(png|jpe?g|webp|gif)$/i.test(file.type)) throw new Error('Choose a PNG, JPEG, WebP or GIF image.');
+  if (avType(file) || /^(audio|video)\//i.test(file.type)) return prepareSound(file);
+  if (!/^image\/(png|jpe?g|webp|gif)$/i.test(file.type)) throw new Error('Choose a PNG, JPEG, WebP or GIF picture, a sound or a video.');
   if (file.size > MEDIA_PICK_LIMIT) throw new Error('That image is over 12 MB. Pick a smaller one.');
   const original = (await readDataURL(file)).replace(/^data:image\/jpg;/, 'data:image/jpeg;');
   const keepOriginal = file.size <= MEDIA_EMBED_LIMIT && validImageData(original, MEDIA_EMBED_LIMIT);
@@ -227,7 +257,7 @@ async function quizSizeInfo(raw) {
   const text = String(raw || '');
   const sizes = new Map();
   const missing = new Set();
-  for (const match of text.matchAll(/\]\((data:image\/[^)\s]+)\)/g)) sizes.set(mediaId(match[1]), dataBytes(match[1]));
+  for (const match of text.matchAll(MEDIA_IN_TEXT)) sizes.set(mediaId(match[1]), dataBytes(match[1]));
   for (const match of text.matchAll(/\]\(img:(m[a-z0-9]{4,20})\)/g)) {
     const id = match[1];
     if (sizes.has(id) || missing.has(id)) continue;
@@ -235,7 +265,7 @@ async function quizSizeInfo(raw) {
     const data = await getMedia(id);
     if (data) sizes.set(id, dataBytes(data)); else missing.add(id);
   }
-  const textBytes = new TextEncoder().encode(text.replace(/\]\(data:image\/[^)\s]+\)/g, '](img)')).length;
+  const textBytes = new TextEncoder().encode(text.replace(MEDIA_IN_TEXT, '](img)')).length;
   const imageBytes = [...sizes.values()].reduce((sum, bytes) => sum + bytes, 0);
   const total = textBytes + imageBytes;
   return { textBytes, imageBytes, images: sizes.size, missing: missing.size, total, tier: total > QUIZ_MAX_BYTES ? 'blocked' : total > QUIZ_RELAY_LIMIT ? 'p2p' : 'relay' };
@@ -248,8 +278,8 @@ const quizBlockedMessage = (size) => `This quiz is ${formatBytes(size.total)}. Q
 function parseImageRef(alt, src, number) {
   const clean = String(alt).replace(/[[\]\r\n]+/g, ' ').trim().slice(0, 120);
   if (src.startsWith('img:') && MEDIA_ID.test(src.slice(4))) return { id: src.slice(4), alt: clean };
-  if (src.startsWith('data:image/')) {
-    if (!validImageData(src)) throw new Error(`Question ${number}: the embedded image must be a PNG, JPEG, WebP or GIF of 2 MB or less.`);
+  if (/^data:(image|audio|video)\//.test(src)) {
+    if (!validImageData(src)) throw new Error(`Question ${number}: the embedded file must be a PNG, JPEG, WebP or GIF picture of 2 MB or less, or an MP3, M4A, OGG, WAV or WebM sound or an MP4 or WebM video of 15 MB or less.`);
     const id = mediaId(src);
     rememberMedia(id, src);
     return { id, alt: clean, data: src };
@@ -259,9 +289,9 @@ function parseImageRef(alt, src, number) {
 
 // Moves data: URIs found in imported or pasted text into the media store and leaves short img:ID references behind.
 async function absorbInlineImages(text) {
-  if (!text.includes('data:image/')) return text;
+  if (!/data:(image|audio|video)\//.test(text)) return text;
   const found = new Map();
-  const out = text.replace(/!\[([^\]]*)\]\((data:image\/[^)\s]+)\)/g, (all, alt, data) => {
+  const out = text.replace(/!\[([^\]]*)\]\((data:(?:image|audio|video)\/[^)\s]+)\)/g, (all, alt, data) => {
     if (!validImageData(data)) return all;
     const id = mediaId(data);
     found.set(id, data);
@@ -320,7 +350,21 @@ async function hydrateMedia(root = document) {
     const figure = img.closest('.q-media');
     if (!mediaUrls.has(id)) await getMedia(id, true);
     const url = mediaURL(id);
-    if (url) {
+    if (url && (mediaKinds.get(id) === 'audio' || mediaKinds.get(id) === 'video')) {
+      // A sound or video: the same place shows a player with its own controls (never plays by itself).
+      const kind = mediaKinds.get(id);
+      const player = document.createElement(kind);
+      player.controls = true;
+      player.preload = 'metadata';
+      player.dataset.media = id;
+      player.className = `q-${kind}`;
+      if (kind === 'video') player.playsInline = true;
+      if (img.alt) player.setAttribute('aria-label', img.alt);
+      player.src = url;
+      img.replaceWith(player);
+      figure?.classList.remove('is-missing');
+      figure?.classList.add(`is-${kind}`);
+    } else if (url) {
       img.src = url;
       figure?.classList.remove('is-missing');
     } else if (figure) {

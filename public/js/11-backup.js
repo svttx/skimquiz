@@ -55,7 +55,7 @@ function backupReadLocal() {
 
 async function collectBackup() {
   const quizzes = (await backupReadAll(STORE_NAME)).filter((r) => r && typeof r.id === 'string' && typeof r.raw === 'string');
-  const media = (await backupReadAll(MEDIA_STORE)).filter((r) => r && typeof r.id === 'string' && typeof r.data === 'string' && /^data:image\//.test(r.data)).map((r) => ({ id: r.id, data: r.data }));
+  const media = (await backupReadAll(MEDIA_STORE)).filter((r) => r && typeof r.id === 'string' && typeof r.data === 'string' && /^data:(image|audio|video)\//.test(r.data)).map((r) => ({ id: r.id, data: r.data }));
   return { v: 1, app: 'skimquiz', exportedAt: new Date().toISOString(), quizzes, media, local: backupReadLocal() };
 }
 
@@ -124,7 +124,7 @@ async function renderAutoBackupRow() {
   const folder = await autoBackupFolder();
   box.innerHTML = folder
     ? `<div><strong>Automatic backup: on</strong><p>A backup file is saved in this folder after every change (the newest 7 days are kept): <strong translate="no">${escapeHTML(folder.name)}</strong>. It includes your homework teacher keys. ${when}</p></div><div class="actions"><button class="button" type="button" data-autobackup="now">Back up now</button><button class="button" type="button" data-autobackup="stop">Turn off</button></div>`
-    : `<div><strong>Automatic backup</strong><p>Pick a folder on this computer once (for example Documents or a USB stick) and a backup is saved there after every change, without questions. Nothing leaves this computer. ${when}</p></div><button class="button" type="button" data-autobackup="choose">Choose folder</button>`;
+    : `<div><strong>Automatic backup</strong><p>Pick a folder on this computer once (for example Documents or a USB stick) and a backup is saved there after every change, without asking. Nothing leaves this computer. ${when}</p></div><button class="button" type="button" data-autobackup="choose">Choose folder</button>`;
 }
 
 function bindAutoBackupRow() {
@@ -191,7 +191,7 @@ async function restoreBackup(data) {
       raw: r.raw,
     }));
   const media = (Array.isArray(data.media) ? data.media : []).slice(0, 2000)
-    .filter((m) => m && /^m[a-z0-9]{4,20}$/.test(String(m.id)) && typeof m.data === 'string' && m.data.length <= 3 * 1024 * 1024 && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(m.data))
+    .filter((m) => m && /^m[a-z0-9]{4,20}$/.test(String(m.id)) && typeof m.data === 'string' && validImageData(m.data))
     .map((m) => ({ id: m.id, data: m.data, bytes: Math.floor((m.data.length - m.data.indexOf(',') - 1) * 0.75) }));
   await backupPutAll(MEDIA_STORE, media);
   await backupPutAll(STORE_NAME, quizzes);

@@ -3,7 +3,7 @@ const dir = new URL('../public/js/', import.meta.url).pathname;
 const ctx = { console, localStorage: { getItem: () => null }, $: () => null, $$: () => [], escapeHTML: (s) => String(s), document: {}, window: {} };
 vm.createContext(ctx);
 vm.runInContext('const choiceList = (choice) => (Array.isArray(choice) ? choice : Number.isInteger(choice) ? [choice] : []);', ctx);
-for (const f of ['02-parser.js', '02c-game.js']) vm.runInContext(fs.readFileSync(dir + f, 'utf8'), ctx, { filename: f });
+for (const f of ['02-parser.js', '02d-kinds.js', '02c-game.js']) vm.runInContext(fs.readFileSync(dir + f, 'utf8'), ctx, { filename: f });
 const t = (name, got, want) => console.log(JSON.stringify(got) === JSON.stringify(want) ? 'PASS' : 'FAIL', name, JSON.stringify(got));
 vm.runInContext(`
   var def = parseGame({});

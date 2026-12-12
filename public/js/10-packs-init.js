@@ -293,6 +293,12 @@ async function init() {
     $('#playerName').select();
     ensurePlayer();
   }
+  // The teacher's phone as a remote for a live room (17-remote.js): /#remote=CODE.KEY.SECRET
+  const remoteLink = location.hash.match(/^#remote=([A-Za-z0-9]{4,8})\.([\w-]*)\.([\w-]{16,})$/);
+  if (remoteLink) {
+    history.replaceState(null, '', location.pathname);
+    ensureRemote().then(() => openRemote(remoteLink[1].toUpperCase(), remoteLink[2], remoteLink[3])).catch((err) => toast(err.message, 'error'));
+  }
   const board = location.hash.match(/^#board=([A-Za-z0-9]{4,8})$/);
   if (board) { history.replaceState(null, '', location.pathname); openBoard(board[1].toUpperCase()); }
   const openHomeworkHash = () => {

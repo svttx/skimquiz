@@ -8,7 +8,7 @@ const newQuestion = () => ({ prompt: '', options: ['', '', '', ''], correct: [0]
 
 // The line under each question says what the ticks mean right now; `warn` is shown when the last tick was refused.
 const modeHintText = (q, warn) => (q.kind === 'text'
-  ? 'Players type the answer. Letter case, spaces, punctuation, accents and Kazakh letters typed on a Russian keyboard never count against them. One accepted answer per line.'
+  ? 'Players type the answer. Letter case, spaces, punctuation, accents and Kazakh letters typed on a Russian keyboard never count against them. One accepted answer per line. For a number with some leeway, write 9.8 ± 0.1 or 9.7..9.9.'
   : warn
   ? 'Tick another answer first: a question needs at least one correct answer.'
   : q.correct.length > 1
@@ -149,9 +149,41 @@ const modelFromQuiz = (quiz, draft = false) => {
   return {
     title: draft && (quiz.title === 'Untitled draft' || quiz.title === 'Untitled quiz') ? '' : quiz.title, description: quiz.description, seconds: quiz.secondsPerQuestion, shuffle: Boolean(quiz.shuffleQuestions), shuffleOptions: Boolean(quiz.shuffleOptions),
     countdown: quiz.countdownSeconds || 0, pause: quiz.breakSeconds || 0, animation: quiz.animation || '', design: quiz.design || '', examMinutes: quiz.examMinutes || 0, examPool: examPoolMode(quiz.examPool), examMix: parseExamMix(quiz.examMix), exam: parseExamConfig(quiz.exam || {}), pick: quiz.pickQuestions || 0, revealEnd: Boolean(quiz.revealEnd), masteryMode: Boolean(quiz.masteryMode), redemption: Boolean(quiz.redemption), game: quiz.game,
-    questions: quiz.questions.map((q) => ({ kind: isText(q) ? 'text' : undefined, accepted: (q.accepted || []).filter((text) => !(draft && text === '___')), prompt: un(q.prompt), options: isText(q) ? ['', '', '', ''] : q.options.map(un), correct: isText(q) ? [0] : [...correctOf(q)], explanation: q.explanation, topic: q.topic || '', image: q.image ? { id: q.image.id, alt: q.image.alt } : null })),
+    questions: quiz.questions.map((q) => (isSpecial(q) ? { kind: q.kind, body: qkLines(q).slice(1).join('\n'), prompt: un(q.prompt), options: ['', '', '', ''], correct: [0], accepted: [], explanation: q.explanation, topic: q.topic || '', image: q.image ? { id: q.image.id, alt: q.image.alt } : null } : { kind: isText(q) ? 'text' : undefined, accepted: (q.accepted || []).filter((text) => !(draft && text === '___')), prompt: un(q.prompt), options: isText(q) ? ['', '', '', ''] : q.options.map(un), correct: isText(q) ? [0] : [...correctOf(q)], explanation: q.explanation, topic: q.topic || '', image: q.image ? { id: q.image.id, alt: q.image.alt } : null })),
   };
 };
+
+/* ---------- Other question types in the maker: one box with the answer lines, in the quiz file's own syntax ---------- */
+const BUILDER_KINDS = ['choice', 'truefalse', 'text', 'poll', 'order', 'match', 'blanks', 'groups', 'open', 'cloud', 'hotspot'];
+const BUILDER_BODY_HELP = {
+  poll: ['- Apple\n- Pear\n- Banana', 'One choice per line, starting with "- ". No right answer: everyone votes and the class sees the bars.'],
+  order: ['- Mercury\n- Venus\n- Earth\n- Mars', 'Write the items in the RIGHT order, one per line. Players get them mixed up and put them back in order.'],
+  match: ['- France = Paris\n- Italy = Rome\n- Japan = Tokyo', 'One pair per line: left = right. Players see the right sides mixed up.'],
+  blanks: ['= H2O\n= NaCl | sodium chloride', 'Put ___ (three underscores) in the question for each gap, then one "= answer" line per gap, in order. Several accepted answers: use |.'],
+  groups: ['> Groups: Mammal | Bird\n- Dog = Mammal\n- Eagle = Bird\n- Whale = Mammal', 'First the groups, then each item = its group.'],
+  open: ['= A model answer for you (optional)', 'Players write freely. In graded homework you mark each answer yourself. The model answer is never shown before the due date.'],
+  cloud: ['', 'Players send one or two words. The class sees a word cloud. No right answer.'],
+  hotspot: ['', 'Add a picture, then click on it where the right place is. Each click adds "= x, y, radius" (in % of the picture). Players tap the picture.'],
+};
+// Reads the answer box back with the real parser, so the maker and the file always agree. Returns the parsed question or throws.
+function builderSpecialParse(q, n) {
+  const image = q.image ? `![${oneLine(q.image.alt).replace(/[[\]]/g, '')}](img:${q.image.id})\n` : '';
+  const md = `---\ntitle: check\n---\n\n## ${oneLine(q.prompt) || 'Question'}\n${image}> Type: ${q.kind}\n${String(q.body || '').trim()}\n`;
+  let parsed;
+  try { parsed = parseMarkdownQuiz(md); } catch (error) { throw new Error(String(error.message).replace(/\bQuestion 1\b/, `Question ${n}`).replace(/\b(on )?line \d+:?\s*/i, '')); }
+  if (!parsed.questions[0]) throw new Error(`Question ${n} could not be read.`);
+  return parsed.questions[0];
+}
+function builderSetKind(q, kind) {
+  const filled = (q.options || []).map(oneLine).filter(Boolean);
+  if (kind === 'choice' || kind === 'text') { q.kind = kind === 'text' ? 'text' : undefined; delete q.body; q.accepted ||= []; return; }
+  if (kind === 'truefalse') { q.kind = undefined; delete q.body; q.options = ['True', 'False']; q.correct = [0]; return; }
+  const was = q.kind;
+  q.kind = kind;
+  // Carry the options over where they mean the same thing; otherwise start from the example.
+  if (!isSpecial({ kind: was }) || !oneLine(q.body)) q.body = (kind === 'poll' || kind === 'order') && filled.length >= 2 ? filled.map((o) => `- ${o}`).join('\n') : BUILDER_BODY_HELP[kind][0];
+  if (kind === 'blanks' && !qkBlankCount(q.prompt)) q.prompt = `${oneLine(q.prompt) || 'Water is ___'}`;
+}
 
 function builderHasContent() {
   const b = state.builder;
@@ -196,7 +228,7 @@ function renderBuilder() {
     <article class="bq${i === state.bqCur ? ' is-current' : ''}" data-q="${i}" aria-label="Question ${i + 1}">
       <div class="bq-head"><strong>Question ${i + 1}</strong>
         <div class="bq-tools">
-          <button class="small-button bq-kind" data-bq="kind" aria-pressed="${q.kind === 'text'}" title="Switch between ticking answers and typing the answer">${q.kind === 'text' ? 'Type the answer' : 'Multiple choice'}</button>
+          <select class="bq-kind" data-f="kind" aria-label="Question ${i + 1} type">${BUILDER_KINDS.map((k) => `<option value="${k}"${(isSpecial(q) ? q.kind : q.kind === 'text' ? 'text' : 'choice') === k ? ' selected' : ''}>${escapeHTML(QK_LABEL[k])}</option>`).join('')}</select>
           <button class="icon-button bq-icon" data-bq="up" ${i === 0 ? 'disabled' : ''} aria-label="Move question ${i + 1} up" title="Move up">${ico('up')}</button>
           <button class="icon-button bq-icon" data-bq="down" ${i === b.questions.length - 1 ? 'disabled' : ''} aria-label="Move question ${i + 1} down" title="Move down">${ico('down')}</button>
           <button class="icon-button bq-icon" data-bq="dup" aria-label="Duplicate question ${i + 1}" title="Duplicate">${ico('copy')}</button>
@@ -205,12 +237,14 @@ function renderBuilder() {
       </div>
       <input class="bq-prompt" data-f="prompt" value="${escapeHTML(q.prompt)}" placeholder="Type your question here" maxlength="300" aria-label="Question ${i + 1} text">
       ${q.image
-        ? `<div class="bq-media">${mediaHTML(q.image, 'Image not found on this device.')}<div class="bq-media-side"><input data-f="alt" value="${escapeHTML(q.image.alt)}" placeholder="Describe the image (for screen readers)" maxlength="120" aria-label="Image description for question ${i + 1}"><span class="bq-note" data-media-note="${escapeHTML(q.image.id)}"></span><button class="small-button" data-bq="rmimg">Remove image</button></div></div>`
-        : `<div class="bq-media"><button class="small-button bq-addimg" data-bq="addimg">${ico('image', 'ico-s')} Add picture</button><span class="bq-note">PNG, JPEG, WebP or GIF. Kept on this device.</span></div>`}
-      <div class="bq-note" data-mode-hint aria-live="polite">${modeHintText(q)}</div>
+        ? `<div class="bq-media">${mediaHTML(q.image, 'Not found on this device.')}<div class="bq-media-side"><input data-f="alt" value="${escapeHTML(q.image.alt)}" placeholder="Describe it (for screen readers)" maxlength="120" aria-label="Image description for question ${i + 1}"><span class="bq-note" data-media-note="${escapeHTML(q.image.id)}"></span><button class="small-button" data-bq="rmimg">Remove</button></div></div>`
+        : `<div class="bq-media"><button class="small-button bq-addimg" data-bq="addimg">${ico('image', 'ico-s')} Picture, sound or video</button><button class="small-button bq-addimg" data-bq="piclib">${ico('shapes', 'ico-s')} Picture library</button>${builderCanRecord() ? `<button class="small-button bq-addimg" data-bq="record">${ico('mic', 'ico-s')} Record sound</button>` : ''}<span class="bq-note">Pictures, sounds (MP3, M4A, WAV) or short videos (MP4, WebM) up to 15 MB. Kept on this device.</span></div>`}
+      ${isSpecial(q) ? `<div class="bq-note">${escapeHTML(BUILDER_BODY_HELP[q.kind][1])}</div>
+      <textarea class="bq-accepted bq-body" data-f="body" rows="${Math.min(10, Math.max(3, String(q.body || '').split('\n').length + 1))}" maxlength="4000" spellcheck="false" placeholder="${escapeHTML(BUILDER_BODY_HELP[q.kind][0])}" aria-label="Answers for question ${i + 1}">${escapeHTML(q.body || '')}</textarea>
+      <div class="bq-note" data-body-check aria-live="polite">${builderBodyCheck(q, i)}</div>` : `<div class="bq-note" data-mode-hint aria-live="polite">${modeHintText(q)}</div>
       ${q.kind === 'text' ? `<textarea class="bq-accepted" data-f="accepted" rows="2" maxlength="1700" placeholder="Accepted answer (one per line, e.g. photosynthesis)" aria-label="Accepted answers for question ${i + 1}">${escapeHTML(q.acceptedRaw ?? (q.accepted || []).join('\n'))}</textarea>` : `<div class="bq-opts-grid">${q.options.map((option, j) => `<div class="bq-opt${dupSetOf(q).has(j) ? ' dup' : ''}" data-k="${j % 6}"><input type="checkbox" data-f="correct" data-j="${j}" ${q.correct.includes(j) ? 'checked' : ''} aria-label="Option ${LETTERS[j]} is correct"><span class="letter">${LETTERS[j]}</span><input data-f="opt" data-j="${j}" value="${escapeHTML(option)}" placeholder="Option ${LETTERS[j]}" maxlength="200" aria-label="Option ${LETTERS[j]}" aria-invalid="${dupSetOf(q).has(j)}"><button class="small-button" data-bq="rmopt" data-j="${j}" ${q.options.length <= 2 ? 'disabled' : ''} aria-label="Remove option ${LETTERS[j]}">×</button></div>`).join('')}</div>
       <div class="bq-dup" data-dup-note aria-live="polite"${dupMessage(q) ? '' : ' hidden'}>${dupMessage(q) ? `${ico('x')}<span><strong>Duplicate options.</strong> ${escapeHTML(dupMessage(q))}</span>` : ''}</div>
-      ${q.options.length < MAX_OPTIONS ? '<div><button class="small-button" data-bq="addopt">+ Add answer</button></div>' : ''}`}
+      ${q.options.length < MAX_OPTIONS ? '<div><button class="small-button" data-bq="addopt">+ Add answer</button></div>' : ''}`}`}
       <details class="bq-extra"${q.topic || q.explanation ? ' open' : ''}><summary>Topic and explanation <span class="muted">(optional)</span></summary>
         <div class="bq-extra-grid">
           <input data-f="topic" value="${escapeHTML(q.topic || '')}" placeholder="Topic, e.g. Cardio" maxlength="40" aria-label="Topic for question ${i + 1}">
@@ -222,10 +256,38 @@ function renderBuilder() {
   renderBuilderRail();
   syncBuilderView();
   hydrateMedia($('#builderQuestions'));
+  builderDrawSpots();
+}
+
+// Tap-on-the-picture questions: the right places are drawn on the maker's picture; clicking adds one.
+function builderDrawSpots() {
+  (state.builder?.questions || []).forEach((q, i) => {
+    if (q.kind !== 'hotspot' || !q.image) return;
+    const card = $(`.bq[data-q="${i}"]`);
+    const draw = (img) => {
+      img.parentElement.classList.add('qk-hot');
+      $$('.qk-spot', img.parentElement).forEach((el) => el.remove());
+      String(q.body || '').split('\n').map((line) => line.match(/^\s*=\s*([\d.]+)[\s,;]+([\d.]+)(?:[\s,;]+([\d.]+))?/)).filter(Boolean).forEach((m) => {
+        const [x, y, r] = [Number(m[1]), Number(m[2]), Number(m[3] || 8)];
+        img.parentElement.insertAdjacentHTML('beforeend', `<span class="qk-spot" style="left:${(img.offsetLeft + (x / 100) * img.offsetWidth).toFixed(1)}px;top:${(img.offsetTop + (y / 100) * img.offsetHeight).toFixed(1)}px;width:${((2 * r) / 100) * img.offsetWidth}px;height:${((2 * r) / 100) * img.offsetWidth}px"></span>`);
+      });
+    };
+    const wait = (tries = 0) => {
+      const img = card && $('.bq-media img', card);
+      if (img && img.complete && img.naturalWidth) draw(img);
+      else if (img) img.addEventListener('load', () => draw(img), { once: true });
+      else if (tries < 20) window.setTimeout(() => wait(tries + 1), 100); // the picture is still being read from this device
+    };
+    wait();
+  });
 }
 
 /* ---------- Question list on the left: one question is edited at a time ---------- */
+function builderBodyCheck(q, i) {
+  try { builderSpecialParse(q, i + 1); return ''; } catch (error) { const text = error.message.replace(/^Question \d+:\s*/, ''); return `${ico('x', 'ico-s')} ${escapeHTML(text.charAt(0).toUpperCase() + text.slice(1))}`; }
+}
 function builderRailMeta(q) {
+  if (isSpecial(q)) return QK_LABEL[q.kind];
   if (q.kind === 'text') return 'Type the answer';
   const right = (q.correct || []).length;
   return `${q.options.length} answers${right > 1 ? ` · ${right} right` : ''}`;
@@ -280,6 +342,15 @@ function builderInput(event) {
   if (!field || !card) return;
   const q = state.builder.questions[Number(card.dataset.q)];
   const j = Number(event.target.dataset.j);
+  if (field === 'kind') { builderSetKind(q, event.target.value); renderBuilder(); $(`.bq[data-q="${card.dataset.q}"] [data-f="${isSpecial(q) ? 'body' : 'kind'}"]`)?.focus(); return; }
+  if (field === 'body') {
+    q.body = event.target.value;
+    const note = $('[data-body-check]', card);
+    if (note) note.innerHTML = builderBodyCheck(q, Number(card.dataset.q));
+    if (q.kind === 'hotspot') builderDrawSpots();
+    updateRailItem(Number(card.dataset.q));
+    return;
+  }
   if (field === 'prompt') q.prompt = event.target.value;
   else if (field === 'opt') { q.options[j] = event.target.value; markDuplicates(card, q); }
   else if (field === 'topic') q.topic = event.target.value;
@@ -293,12 +364,27 @@ function builderInput(event) {
     q.correct = [...picked].sort((a, b) => a - b);
     markMode(card, q);
   }
+  if (field === 'prompt' && isSpecial(q)) { const note = $('[data-body-check]', card); if (note) note.innerHTML = builderBodyCheck(q, Number(card.dataset.q)); }
   if (field === 'prompt' || field === 'correct') updateRailItem(Number(card.dataset.q));
 }
 
 function builderClick(event) {
-  const button = event.target.closest('[data-bq]');
   const card = event.target.closest('.bq');
+  const picture = event.target.closest('.bq-media img');
+  if (picture && card) {
+    const q = state.builder.questions[Number(card.dataset.q)];
+    if (q.kind === 'hotspot') {
+      const box = picture.getBoundingClientRect();
+      const x = Math.round((1000 * (event.clientX - box.left)) / box.width) / 10;
+      const y = Math.round((1000 * (event.clientY - box.top)) / box.height) / 10;
+      const lines = String(q.body || '').split('\n').filter((line) => line.trim());
+      if (lines.filter((line) => /^\s*=/.test(line)).length >= 5) return toast('Up to 5 right places per picture.', 'error');
+      q.body = [...lines, `= ${x}, ${y}, 8`].join('\n');
+      renderBuilder();
+      return;
+    }
+  }
+  const button = event.target.closest('[data-bq]');
   if (!button || !card || button.disabled) return;
   const b = state.builder;
   const i = Number(card.dataset.q);
@@ -306,11 +392,9 @@ function builderClick(event) {
   const action = button.dataset.bq;
   let focus = '';
   if (action === 'addimg') { pickImage({ mode: 'build', index: i }); return; }
-  if (action === 'kind') {
-    q.kind = q.kind === 'text' ? undefined : 'text';
-    q.accepted ||= [];
-    focus = q.kind === 'text' ? `.bq[data-q="${i}"] [data-f="accepted"]` : `.bq[data-q="${i}"] [data-f="opt"][data-j="0"]`;
-  } else if (action === 'del') {
+  if (action === 'record') { recordSound(i); return; }
+  if (action === 'piclib') { ensurePictures().then(() => openPictureLibrary((data) => builderUseMedia(i, data))).catch((error) => toast(error.message, 'error')); return; }
+  if (action === 'del') {
     if (b.questions.length === 1) b.questions[0] = newQuestion(); else b.questions.splice(i, 1);
     state.bqCur = Math.min(i, b.questions.length - 1);
     focus = `.bq[data-q="${Math.min(i, b.questions.length - 1)}"] [data-f="prompt"]`;
@@ -340,6 +424,63 @@ function builderClick(event) {
   }
   renderBuilder();
   if (focus) $(focus)?.focus();
+}
+
+// Puts a picture made in the picture library, or a recorded sound, on a question.
+async function builderUseMedia(i, data) {
+  try {
+    const id = await saveMedia(data);
+    const q = state.builder?.questions[i];
+    if (!q) return;
+    q.image = { id, alt: q.image?.alt || '' };
+    state.dirty = true;
+    renderBuilder();
+  } catch (error) { toast(error.message, 'error'); }
+}
+
+/* ---------- Recording a sound with the microphone (stays on this device until the quiz is shared) ---------- */
+const builderCanRecord = () => typeof MediaRecorder === 'function' && Boolean(navigator.mediaDevices?.getUserMedia) && window.isSecureContext;
+const RECORD_MAX_MS = 3 * 60 * 1000;
+async function recordSound(i) {
+  $('#recordDialog')?.remove();
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch { toast('The microphone is blocked. Allow it in the browser’s site settings and try again.', 'error'); return; }
+  const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].find((t) => MediaRecorder.isTypeSupported?.(t)) || '';
+  const recorder = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 64000 } : {});
+  const chunks = [];
+  const box = document.createElement('div');
+  box.id = 'recordDialog';
+  box.className = 'print-dialog';
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-modal', 'true');
+  box.setAttribute('aria-label', 'Record a sound');
+  box.innerHTML = `<div class="panel print-dialog-card"><h2>Record a sound</h2><p class="muted">Up to 3 minutes. Speak close to the microphone.</p><p class="record-time" aria-live="polite">0:00</p><div class="actions"><button class="button" type="button" data-rec="cancel">Cancel</button><button class="button button-primary" type="button" data-rec="stop">Stop and use it</button></div></div>`;
+  document.body.append(box);
+  const started = Date.now();
+  const clock = window.setInterval(() => {
+    const s = Math.floor((Date.now() - started) / 1000);
+    const el = $('.record-time', box);
+    if (el) el.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    if (Date.now() - started >= RECORD_MAX_MS && recorder.state === 'recording') recorder.stop();
+  }, 250);
+  let keep = false;
+  const finish = () => { window.clearInterval(clock); stream.getTracks().forEach((t) => t.stop()); box.remove(); };
+  recorder.ondataavailable = (event) => { if (event.data?.size) chunks.push(event.data); };
+  recorder.onstop = async () => {
+    finish();
+    if (!keep || !chunks.length) return;
+    const blob = new Blob(chunks, { type: (recorder.mimeType || type || 'audio/webm').split(';')[0] });
+    try { await builderUseMedia(i, await prepareSound(new File([blob], `recording.${blob.type.includes('mp4') ? 'm4a' : blob.type.includes('ogg') ? 'ogg' : 'webm'}`, { type: blob.type }))); toast('Sound added.', 'success'); }
+    catch (error) { toast(error.message, 'error'); }
+  };
+  box.addEventListener('click', (event) => {
+    const action = event.target.closest('[data-rec]')?.dataset.rec;
+    if (!action) return;
+    keep = action === 'stop';
+    if (recorder.state === 'recording') recorder.stop(); else finish();
+  });
+  recorder.start(1000);
 }
 
 /* Picks an image for a builder question, or inserts one into the text editor on the line below the cursor. */
@@ -375,7 +516,7 @@ async function attachImage(file) {
       box.value = `${text.slice(0, position)}${lead}![](img:${id})\n${text.slice(position)}`;
       renderPreview();
     }
-    toast('Image added.', 'success');
+    toast(/^data:audio/.test(mediaCache.get(id) || '') || mediaKinds.get(id) === 'audio' ? 'Sound added.' : mediaKinds.get(id) === 'video' ? 'Video added.' : 'Image added.', 'success');
   } catch (error) { toast(error.message, 'error'); }
 }
 
@@ -393,6 +534,10 @@ function builderGate() {
   for (let i = 0; i < b.questions.length; i += 1) {
     const q = b.questions[i];
     if (!oneLine(q.prompt)) return fail(`Question ${i + 1} is empty. Type the question or delete it.`, `.bq[data-q="${i}"] [data-f="prompt"]`);
+    if (isSpecial(q)) {
+      try { builderSpecialParse(q, i + 1); } catch (error) { return fail(error.message, `.bq[data-q="${i}"] [data-f="body"]`); }
+      continue;
+    }
     if (q.kind === 'text') {
       if (!(q.accepted || []).length) return fail(`Question ${i + 1}: type at least one accepted answer.`, `.bq[data-q="${i}"] [data-f="accepted"]`);
       if (q.accepted.length > MAX_ACCEPTED) return fail(`Question ${i + 1}: up to ${MAX_ACCEPTED} accepted answers.`, `.bq[data-q="${i}"] [data-f="accepted"]`);
@@ -479,8 +624,8 @@ async function saveDraft() {
   let draft = false;
   if (building) {
     const typedOk = (q) => q.kind === 'text' && (q.accepted || []).length > 0;
-    const filled = b.questions.filter((q) => q.image || oneLine(q.prompt) || oneLine(q.explanation) || typedOk(q) || (q.kind !== 'text' && q.options.some(oneLine)));
-    const complete = filled.length > 0 && filled.length === b.questions.length && filled.every((q) => oneLine(q.prompt) && (q.kind === 'text' ? typedOk(q) : q.options.every(oneLine)));
+    const filled = b.questions.filter((q) => q.image || oneLine(q.prompt) || oneLine(q.explanation) || typedOk(q) || (isSpecial(q) && oneLine(q.body)) || (q.kind !== 'text' && q.options.some(oneLine)));
+    const complete = filled.length > 0 && filled.length === b.questions.length && filled.every((q) => oneLine(q.prompt) && (isSpecial(q) ? !builderBodyCheck(q, 0) : q.kind === 'text' ? typedOk(q) : q.options.every(oneLine)));
     const blank = (value) => oneLine(value) || '___';
     raw = serializeMarkdown({ ...b, questions: complete ? b.questions : filled.map((q) => ({ ...q, prompt: blank(q.prompt), options: q.options.map(blank), accepted: (q.accepted || []).length ? q.accepted : ['___'] })) });
     draft = !complete;
@@ -538,6 +683,7 @@ const FORMAT_FILES = { lesson: 'photosynthesis-lesson.md', passage: 'water-cycle
 
 async function pickMake(kind) {
   if (kind === 'import') { $('#fileInput').click(); return; }
+  if (kind === 'paste-import') { try { await ensureImport(); openPasteImport(); } catch (error) { toast(error.message, 'error'); } return; }
   state.editingId = null;
   state.editorReturn = null;
   if (FORMAT_FILES[kind]) { loadEditor(await loadFormatSample(kind), FORMAT_FILES[kind], false); $('#markdownInput').focus(); return; }
@@ -556,7 +702,7 @@ async function questionBankItems() {
     if (meta.type !== 'quiz' || meta.id === state.editingId) continue;
     let quiz;
     try { const record = await getQuizRecord(meta.id); quiz = parseMarkdownQuiz(record.raw); } catch { continue; }
-    quiz.questions.forEach((q) => out.push({ q, from: quiz.title, hay: `${q.prompt} ${q.topic || ''} ${quiz.title} ${isText(q) ? (q.accepted || []).join(' ') : q.options.join(' ')}`.toLowerCase() }));
+    quiz.questions.forEach((q) => out.push({ q, from: quiz.title, hay: `${q.prompt} ${q.topic || ''} ${quiz.title} ${isText(q) ? (q.accepted || []).join(' ') : (q.options || q.lefts || []).join(' ')}`.toLowerCase() }));
   }
   return out;
 }
@@ -597,6 +743,7 @@ async function openQuestionBank() {
     b.questions = b.questions.filter((q) => oneLine(q.prompt) || q.image || (q.kind === 'text' ? (q.accepted || []).length : q.options.some((o) => oneLine(o)))); // drop the empty starter question
     for (const i of [...picked].sort((x, y) => x - y)) {
       const q = items[i].q;
+      if (isSpecial(q)) { b.questions.push({ kind: q.kind, body: qkLines(q).slice(1).join('\n'), prompt: q.prompt, options: ['', '', '', ''], correct: [0], accepted: [], explanation: q.explanation || '', topic: q.topic || '', image: q.image ? { id: q.image.id, alt: q.image.alt } : null }); continue; }
       b.questions.push({ kind: isText(q) ? 'text' : undefined, accepted: [...(q.accepted || [])], prompt: q.prompt, options: isText(q) ? ['', '', '', ''] : [...q.options], correct: isText(q) ? [0] : [...correctOf(q)], explanation: q.explanation || '', topic: q.topic || '', image: q.image ? { id: q.image.id, alt: q.image.alt } : null });
     }
     if (!b.questions.length) b.questions.push(newQuestion());

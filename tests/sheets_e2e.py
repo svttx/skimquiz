@@ -67,7 +67,7 @@ async def main():
         check('- [x] 4' in md and '> Explanation: Basic addition' in md, 'Wayground sheet: answer and explanation')
         check('## Even numbers' in md and md.count('- [x]') == 3, 'Wayground sheet: checkbox question')
         check('= H2O' in md and '= h2o' in md, 'Wayground sheet: fill-in-the-blank becomes a typed answer')
-        check('How do you feel' not in md, 'Wayground sheet: poll skipped')
+        check('## How do you feel' in md and '> Type: poll' in md, 'Wayground sheet: poll becomes a poll question')
         md, toast = await imp('kk.xlsx')
         check('- [x] 0.3' in md and '> Topic: Математика' in md, 'Kazakh sheet: letters, numbers without float noise, topic')
         check('= 1845' in md, 'Kazakh sheet: empty options + answer = typed question')

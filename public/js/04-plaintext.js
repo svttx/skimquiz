@@ -94,7 +94,8 @@ function serializeMarkdown(model) {
     out += `\n## ${oneLine(q.prompt)}\n`;
     if (q.image) out += `![${oneLine(q.image.alt).replace(/[[\]]/g, '')}](img:${q.image.id})\n`;
     const right = [].concat(q.correct);
-    if (q.kind === 'text') out += (q.accepted || []).map((answer) => `= ${oneLine(answer).replace(/\|/g, '/')}`).filter((line) => line !== '= ').join('\n');
+    if (isSpecial(q)) out += [`> Type: ${q.kind}`, ...String(q.body || '').split(/\r?\n/).map((line) => line.trimEnd()).filter((line) => line.trim())].join('\n');
+    else if (q.kind === 'text') out += (q.accepted || []).map((answer) => `= ${oneLine(answer).replace(/\|/g, '/')}`).filter((line) => line !== '= ').join('\n');
     else out += q.options.map((option, index) => `- [${right.includes(index) ? 'x' : ' '}] ${oneLine(option)}`).join('\n');
     if (oneLine(q.topic)) out += `\n> Topic: ${oneLine(q.topic).replace(/^#/, '').slice(0, 40)}`;
     if (oneLine(q.explanation)) out += `\n> Explanation: ${oneLine(q.explanation)}`;
@@ -191,7 +192,7 @@ function toPlainText(quiz) {
     const [key, value] = line.split(': ');
     out += `${key.charAt(0).toUpperCase()}${key.slice(1).replace(/_/g, ' ')}: ${value}\n`;
   }
-  quiz.questions.forEach((q, index) => {
+  quiz.questions.filter((q) => !isSpecial(q)).forEach((q, index) => { // the plain .txt format has only choice and typed questions
     out += `\n${index + 1}. ${q.prompt}\n`;
     if (isText(q)) out += `Answer: =${q.accepted.join(' | ')}\n`;
     else {
@@ -226,7 +227,8 @@ async function downloadSheet() {
   if (quiz.type !== 'quiz') { toast('Only quizzes can be saved as Excel. Use Download .md.', 'error'); return; }
   try { await ensureSheets(); } catch (error) { toast(error.message, 'error'); return; }
   downloadXLSX(currentFileName().replace(/\.md$/, '.xlsx'), quizToSheetRows(quiz), 'Quiz');
-  toast(quiz.questions.some((q) => q.image) ? 'Excel file downloaded. Pictures stay in the .md file only.' : 'Excel file downloaded. Edit it in Excel and import it again any time.', 'success');
+  const left = quiz.questions.filter((q) => q.kind === 'hotspot').length;
+  toast(left ? `Excel file downloaded without the ${left} tap-on-the-picture question${left === 1 ? '' : 's'}: they need the picture, so keep the .md file too.` : quiz.questions.some((q) => q.image) ? 'Excel file downloaded. Pictures stay in the .md file only.' : 'Excel file downloaded. Edit it in Excel and import it again any time.', 'success');
 }
 
 function downloadText() {
@@ -242,5 +244,6 @@ function downloadText() {
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
-  toast(quiz.questions.some((q) => q.image) ? 'Text file downloaded. Text files cannot hold images, so they were left out.' : 'Text file downloaded.', 'success');
+  const left = quiz.questions.filter(isSpecial).length;
+  toast(left ? `Text file downloaded without ${left} question${left === 1 ? '' : 's'} of the newer types (order, match, poll and so on): the .txt format has only choice and typed questions. Use Download .md to keep everything.` : quiz.questions.some((q) => q.image) ? 'Text file downloaded. Text files cannot hold images, so they were left out.' : 'Text file downloaded.', 'success');
 }

@@ -248,6 +248,16 @@ function refreshAntiCheatState() {
   if (!select.value) lock.checked = false;
   const on = [select.value ? `class ${select.options[select.selectedIndex].text.replace(/^Class: /, '').replace(/ \(.*$/, '')}` : '', lock.checked ? 'one phone each' : '', graded.checked ? 'answers checked on the server' : ''].filter(Boolean);
   label.textContent = on.length ? `on: ${on.join(' · ')}` : 'off: students type any name';
+  // "Also give it to": the other classes, each getting its own copy of the homework.
+  const more = $('#hwMoreClasses');
+  if (more) {
+    let classes = [];
+    try { classes = JSON.parse(localStorage.getItem('skimquiz-classes') || '[]'); } catch { classes = []; }
+    const others = (Array.isArray(classes) ? classes : []).filter((c) => c?.id && Array.isArray(c.students) && c.id !== select.value);
+    const ticked = new Set($$('input:checked', more).map((box) => box.value));
+    more.hidden = !select.value || !others.length;
+    more.innerHTML = more.hidden ? '' : `<span class="field">Also give it to</span>${others.map((c) => `<label class="check-row"><input type="checkbox" value="${escapeHTML(c.id)}"${ticked.has(c.id) ? ' checked' : ''}><span translate="no">${escapeHTML(c.name)}</span> <span class="muted small">(${c.students.length})</span></label>`).join('')}<span class="muted small">Each class gets its own link, codes and results.</span>`;
+  }
 }
 document.addEventListener('change', (event) => { if (event.target.closest?.('#hwAntiCheat')) refreshAntiCheatState(); });
 
@@ -338,7 +348,7 @@ async function loadScripts(files) {
 }
 
 const ensureMedia = () => loadScripts(['/js/01b-media.js']);
-const ensureParse = () => loadScripts(['/js/01b-media.js', '/js/02-parser.js', '/js/02b-formats.js', '/js/02c-game.js', '/js/04-plaintext.js']);
+const ensureParse = () => loadScripts(['/js/01b-media.js', '/js/02-parser.js', '/js/02d-kinds.js', '/js/02b-formats.js', '/js/02c-game.js', '/js/04-plaintext.js']);
 const ensureEditor = async () => {
   await ensureParse();
   await loadScripts(['/js/03-editor-library.js', '/js/05-builder.js']);
@@ -348,7 +358,7 @@ const ensurePlay = async () => {
   await ensureParse();
   await loadScripts(['/js/06-local-play.js', '/js/06b-formats-play.js', '/js/06c-study.js', '/js/06d-exam.js', '/js/06e-mistakes.js']);
 };
-const ensurePlayer = () => { loadIceServers(); return loadScripts(['/js/01b-media.js', '/js/02c-game.js', '/js/07b-lesson-live.js', '/js/07c-modes.js', '/js/08-live-player.js', '/js/06e-mistakes.js']); };
+const ensurePlayer = () => { loadIceServers(); return loadScripts(['/js/01b-media.js', '/js/02c-game.js', '/js/02d-kinds.js', '/js/07b-lesson-live.js', '/js/07c-modes.js', '/js/08-live-player.js', '/js/06e-mistakes.js']); };
 const ensureHost = async () => {
   loadIceServers();
   await ensureEditor();
@@ -361,7 +371,10 @@ const ensureHomework = async () => {
   await ensureShare();
 };
 const ensureShare = async () => { await ensureParse(); await loadScripts(['/js/12-share.js']); };
-const ensureBackup = () => loadScripts(['/js/11-backup.js']);
+const ensureRemote = () => loadScripts(['/js/17-remote.js']);
+const ensureImport = () => loadScripts(['/js/16-import.js']);
+const ensurePictures = () => loadScripts(['/js/15-pictures.js']);
+const ensureBackup = () => loadScripts(['/js/01b-media.js', '/js/11-backup.js']); // the media checks are shared
 const ensureSheets = () => loadScripts(['/js/13-sheets.js']);
 const ensurePrint = async () => { await ensureParse(); await loadScripts(['/js/14-print.js']); };
 // Homework hand-ins waiting for a connection (js/08b-homework.js hwFlushOutbox): tried when the page opens, when the browser is back
@@ -626,14 +639,29 @@ function renderQuizCard(record) {
   const summary = record.description || cardAutoSummary(record, kind, chips);
   const chipHtml = chips.map((c) => `<span class="quiz-chip">${escapeHTML(c)}</span>`).join('');
   return `<article class="quiz-card tone-${tone}${record.draft ? ' is-draft' : ''}" data-quiz-id="${id}">
-    <div class="quiz-cover"><span class="quiz-kind">${escapeHTML(kind.label)}</span>${record.draft ? '<span class="draft-flag">Draft</span>' : ''}<button class="quiz-menu" data-action="delete" data-id="${id}" title="Delete quiz" aria-label="Delete ${escapeHTML(record.title)}">⋯</button></div>
+    <div class="quiz-cover"><span class="quiz-kind">${escapeHTML(kind.label)}</span>${record.draft ? '<span class="draft-flag">Draft</span>' : ''}<span class="quiz-tools"><button class="quiz-menu" data-action="duplicate" data-id="${id}" title="Make a copy" aria-label="Make a copy of ${escapeHTML(record.title)}"><svg class="ico ico-s" aria-hidden="true"><use href="#i-copy"/></svg></button><button class="quiz-menu" data-action="folder" data-id="${id}" title="Folder" aria-label="Put ${escapeHTML(record.title)} in a folder"><svg class="ico ico-s" aria-hidden="true"><use href="#i-folder"/></svg></button><button class="quiz-menu" data-action="delete" data-id="${id}" title="Delete quiz" aria-label="Delete quiz: ${escapeHTML(record.title)}"><svg class="ico ico-s" aria-hidden="true"><use href="#i-trash"/></svg></button></span></div>
     <div class="quiz-body">
       <h3 title="${escapeHTML(record.title)}">${escapeHTML(record.title)}</h3>
       <p${record.description ? '' : ' class="is-auto"'} title="${escapeHTML(summary)}">${escapeHTML(summary)}</p>
-      <div class="quiz-meta"><span>${recordUnit(record)}</span>${chipHtml}<span class="quiz-date">${escapeHTML(dateLabel)}</span></div>
+      <div class="quiz-meta">${record.folder ? `<span class="quiz-chip quiz-folder" translate="no"><svg class="ico ico-s" aria-hidden="true"><use href="#i-folder"/></svg>${escapeHTML(record.folder)}</span>` : ''}<span>${recordUnit(record)}</span>${chipHtml}<span class="quiz-date">${escapeHTML(dateLabel)}</span></div>
       <div class="quiz-actions">${record.draft ? '' : `<button class="qa-primary" data-action="play" data-id="${id}"><svg class="ico ico-s" aria-hidden="true"><use href="#i-play"/></svg> ${PLAY_LABEL[recordType(record)]}</button>`}<button${record.draft ? ' class="qa-primary"' : ''} data-action="edit" data-id="${id}">${record.draft ? 'Finish draft' : 'Edit'}</button>${record.draft ? '' : `<button data-action="settings" data-id="${id}" title="Assign homework, host &amp; settings" aria-label="Settings for ${escapeHTML(record.title)}"><svg class="ico ico-s" aria-hidden="true"><use href="#i-gear"/></svg></button>`}<button data-action="download" data-id="${id}" aria-label="Download ${escapeHTML(record.title)}">↓</button>${record.draft ? '' : `<button data-action="share" data-id="${id}" title="Share a secret link or publish to the gallery" aria-label="Share ${escapeHTML(record.title)}"><svg class="ico ico-s" aria-hidden="true"><use href="#i-globe"/></svg></button>`}</div>
     </div>
   </article>`;
+}
+
+// Dashboard card for students: homework opened on this device that still needs doing (the list is kept by 08b-homework.js).
+function syncHomeworkTodoCard() {
+  const card = $('#hwTodoCard');
+  if (!card) return;
+  let list = [];
+  try { list = JSON.parse(localStorage.getItem('skimquiz-hw-mine') || '[]') || []; } catch { list = []; }
+  const now = Date.now();
+  const todo = (Array.isArray(list) ? list : []).filter((item) => item && item.d > now && !(item.o && now < item.o) && !localStorage.getItem(`skimquiz-hw-done-${item.id}`) && !(item.p && localStorage.getItem(`skimquiz-hw-runs-${item.id}`)));
+  card.hidden = !todo.length;
+  if (!todo.length) return;
+  const soonest = todo.reduce((a, b) => (a.d < b.d ? a : b));
+  card.innerHTML = `<div><strong>Homework to do: ${todo.length}</strong><p>Next due ${escapeHTML(DATE_TIME_FMT.format(new Date(soonest.d)))}: <span translate="no">${escapeHTML(soonest.t)}</span></p></div><button class="button button-primary" type="button" id="hwTodoOpen">My homework</button>`;
+  $('#hwTodoOpen')?.addEventListener('click', () => { state.hwOpen = null; state.hw = null; setView('homework'); });
 }
 
 // Dashboard card for "My mistakes" (js/06e-mistakes.js); read straight from storage so the dashboard needs no extra script.
@@ -649,6 +677,7 @@ function syncMistakesCard() {
 
 function renderDashboard() {
   $('#libraryCount').textContent = String(state.quizzes.length);
+  syncHomeworkTodoCard();
   const latest = state.quizzes.slice(0, 3);
   $('#recentQuizzes').innerHTML = latest.map(renderQuizCard).join('');
   $('#dashboardEmpty').hidden = latest.length > 0;
@@ -659,11 +688,14 @@ function renderLibrary() {
   $('#libraryCount').textContent = String(state.quizzes.length);
   if (state.view !== 'library') return;
   const query = ($('#librarySearch')?.value || '').trim().toLowerCase();
+  renderFolderChips();
+  const folder = state.libraryFolder ?? '';
   const records = state.quizzes.filter((record) => {
+    if (folder === '\u0000none' ? record.folder : folder && record.folder !== folder) return false;
     if (!query) return true;
     const kind = cardKindInfo(record, 0);
     const dateStr = record.updatedAt ? DATE_TIME_FMT.format(new Date(record.updatedAt)) : '';
-    const hay = `${record.title} ${record.description} ${kind.label} ${kind.tag} ${record.questionStyle || ''} ${record.masteryMode ? 'mastery' : ''} ${record.draft ? 'draft' : ''} ${record.scheduler || ''} ${dateStr}`.toLowerCase();
+    const hay = `${record.title} ${record.description} ${record.folder || ''} ${kind.label} ${kind.tag} ${record.questionStyle || ''} ${record.masteryMode ? 'mastery' : ''} ${record.draft ? 'draft' : ''} ${record.scheduler || ''} ${dateStr}`.toLowerCase();
     return hay.includes(query);
   });
   $('#libraryQuizzes').innerHTML = records.map(renderQuizCard).join('');
@@ -674,6 +706,63 @@ function renderLibrary() {
   else $('#libraryEmpty').querySelector('strong').textContent = 'No quizzes saved yet';
 }
 
+// Folder chips above the library: All, each folder, and "No folder". Shown once there is at least one folder.
+function renderFolderChips() {
+  const box = $('#libraryFolders');
+  if (!box) return;
+  const names = [...new Set(state.quizzes.map((record) => record.folder).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  if (state.libraryFolder && state.libraryFolder !== '\u0000none' && !names.includes(state.libraryFolder)) state.libraryFolder = '';
+  box.hidden = !names.length;
+  if (!names.length) { box.innerHTML = ''; return; }
+  const chip = (value, label, count, raw = false) => `<button type="button" class="folder-chip" data-folder="${escapeHTML(value)}" aria-pressed="${(state.libraryFolder || '') === value}"${raw ? ' translate="no"' : ''}>${raw ? escapeHTML(label) : label} <span class="muted">${count}</span></button>`;
+  box.innerHTML = chip('', 'All', state.quizzes.length) + names.map((name) => chip(name, name, state.quizzes.filter((r) => r.folder === name).length, true)).join('') + chip('\u0000none', 'No folder', state.quizzes.filter((r) => !r.folder).length);
+}
+
+// A copy of a quiz, next to it in the library, titled "… (copy)". Homework and shares of the original are not copied.
+async function duplicateQuiz(id) {
+  const record = await getQuizRecord(id);
+  if (!record) return;
+  const title = `${record.title} (copy)`.slice(0, 120);
+  const raw = /^---[\s\S]*?\ntitle:.*$/m.test(record.raw) ? record.raw.replace(/^(---[\s\S]*?\n)title:.*$/m, `$1title: ${title}`) : record.raw;
+  await saveQuizRecord({ ...record, id: makeId(), title, raw, updatedAt: Date.now() });
+  toast(`Copied: ${title}`, 'success');
+}
+
+async function moveQuizToFolder(id) {
+  const record = await getQuizRecord(id);
+  if (!record) return;
+  const names = [...new Set(state.quizzes.map((item) => item.folder).filter(Boolean))].sort();
+  $('#folderDialog')?.remove();
+  const box = document.createElement('div');
+  box.id = 'folderDialog';
+  box.className = 'print-dialog';
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-modal', 'true');
+  box.setAttribute('aria-label', 'Folder');
+  box.innerHTML = `<form class="panel print-dialog-card"><h2>Folder</h2><p class="muted" translate="no">${escapeHTML(record.title)}</p>
+    <label class="field" for="folderName">Folder name</label><input id="folderName" list="folderNames" maxlength="40" value="${escapeHTML(record.folder || '')}" placeholder="e.g. Grade 7 · Physics" autocomplete="off"><datalist id="folderNames">${names.map((n) => `<option value="${escapeHTML(n)}">`).join('')}</datalist>
+    ${names.length ? `<div class="folder-picks">${names.map((n) => `<button type="button" class="folder-chip" data-pick="${escapeHTML(n)}" translate="no">${escapeHTML(n)}</button>`).join('')}</div>` : ''}
+    <p class="muted small">Leave it empty to take the quiz out of its folder.</p>
+    <div class="actions"><button class="button" type="button" data-folder-cancel>Cancel</button><button class="button button-primary" type="submit">Save</button></div></form>`;
+  document.body.append(box);
+  const input = $('#folderName', box);
+  input.focus();
+  input.select();
+  box.addEventListener('click', (event) => {
+    if (event.target === box || event.target.closest('[data-folder-cancel]')) box.remove();
+    const pick = event.target.closest('[data-pick]');
+    if (pick) { input.value = pick.dataset.pick; input.focus(); }
+  });
+  box.addEventListener('keydown', (event) => { if (event.key === 'Escape') box.remove(); });
+  $('form', box).addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const folder = cleanFolder(input.value);
+    box.remove();
+    await saveQuizRecord({ ...record, folder });
+    toast(folder ? `Moved to ${folder}.` : 'Taken out of its folder.', 'success');
+  });
+}
+
 function updateStorageCount() {
   const count = state.quizzes.length;
   $('#storageCount').textContent = `${count} ${count === 1 ? 'quiz' : 'quizzes'} stored`;
@@ -681,7 +770,8 @@ function updateStorageCount() {
 }
 
 // Keep only card metadata in state.quizzes so large .md texts are not pinned in RAM; full .raw is fetched on demand via getQuizRecord.
-const libraryMeta = (v) => ({ id: v.id, title: v.title, description: v.description || '', type: v.type, questionCount: v.questionCount || 0, secondsPerQuestion: v.secondsPerQuestion ?? 0, updatedAt: v.updatedAt || 0, draft: Boolean(v.draft), ...peekCardMeta(v.raw) });
+const libraryMeta = (v) => ({ id: v.id, title: v.title, description: v.description || '', type: v.type, questionCount: v.questionCount || 0, secondsPerQuestion: v.secondsPerQuestion ?? 0, updatedAt: v.updatedAt || 0, draft: Boolean(v.draft), folder: cleanFolder(v.folder), ...peekCardMeta(v.raw) });
+const cleanFolder = (name) => String(name || '').replace(/\s+/g, ' ').trim().slice(0, 40);
 async function refreshLibrary() {
   if (!state.db) return;
   const items = [];
@@ -705,6 +795,8 @@ async function refreshLibrary() {
 
 // Saving one quiz updates its card in place instead of reading the whole library back (that grew slower with every quiz).
 async function saveQuizRecord(record) {
+  // Saving from the editor does not know the folder: a quiz keeps the folder it is in.
+  if (!('folder' in record)) { const old = state.quizzes.find((item) => item.id === record.id); if (old?.folder) record = { ...record, folder: old.folder }; }
   await dbTransaction('readwrite', (store) => store.put(record));
   if (!state.libraryReady) await refreshLibrary();
   else {
@@ -721,7 +813,7 @@ async function saveQuizRecord(record) {
    1. The browser is asked to keep this site's data when the disk fills up (navigator.storage.persist). Chrome, Edge and Safari
       decide this without asking; Firefox would show a question, so it is skipped there.
    2. If the person picked a backup folder (Chrome and Edge on computers, Settings > Storage), a backup file is written there a few
-      seconds after each change, without questions. Nothing ever leaves the device.
+      seconds after each change, without asking. Nothing ever leaves the device.
    Where neither folder nor a recent backup exists, a small reminder appears on the dashboard every 2 weeks. */
 const AUTO_BACKUP_EVERY_MS = 8000;
 const BACKUP_REMIND_MS = 14 * 86400e3;
@@ -917,6 +1009,7 @@ function setView(view) {
     if (kind && !PLAY_VIEWS.includes(view) && !quitSession(kind)) return;
   }
   if (!state.skipTrail && view !== state.view) { state.trail.push(state.view); if (state.trail.length > 20) state.trail.shift(); }
+  if (view !== 'remote' && state.remote && typeof closeRemote === 'function') closeRemote();
   state.view = view;
   syncFullscreen(PLAY_VIEWS.includes(view));
   if (view !== 'play') delete document.documentElement.dataset.quizDesign;
@@ -946,7 +1039,7 @@ function setView(view) {
   document.title = `${titles[view] || 'SkimQuiz'} · SkimQuiz`;
   window.scrollTo(0, 0);
   if (view === 'settings') ensureBackup().then(() => { bindAutoBackupRow(); renderAutoBackupRow(); }).catch(() => {});
-  if (view === 'dashboard') { syncBackupBanner(); syncHostResumeBanner(); syncSupportBanner(); syncMistakesCard(); }
+  if (view === 'dashboard') { syncHomeworkTodoCard(); syncBackupBanner(); syncHostResumeBanner(); syncSupportBanner(); syncMistakesCard(); }
   if (view === 'gallery') ensureShare().then(() => renderGallery()).catch((error) => toast(error.message, 'error'));
 }
 

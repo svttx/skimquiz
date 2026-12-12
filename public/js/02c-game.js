@@ -34,6 +34,7 @@ const addPoints = (score, gained) => Math.max(0, (Number(score) || 0) + gained);
 
 // Share of a select-all question that is right: (right picks − wrong picks) / right options, never below 0. 1 = fully right.
 function partialCredit(question, choice) {
+  if (typeof isSpecial === 'function' && isSpecial(question)) return qkPart(question, choice); // order, match, groups, blanks
   if (isText(question) || choice == null) return 0;
   const right = correctOf(question);
   const picks = choiceList(choice);
@@ -114,8 +115,10 @@ function newPlayState(game) {
 // the power-ups the player armed; ones that are not in the room or already used up are ignored. Every armed power-up is spent after
 // the question. `part` is the partial-credit share (0-1) of a select-all answer that is not fully right; see partialCredit.
 // `gained` can be negative (points_wrong / points_blank); callers add it with addPoints so a total never drops below 0.
-function scoreAnswer(game, ps, { answered, ok, elapsed, duration, armed, part = 0 }) {
+function scoreAnswer(game, ps, { answered, ok, elapsed, duration, armed, part = 0, neutral = false }) {
   const pts = game.pts || POINTS_DEFAULT;
+  // Poll, open answer, word cloud: no points, no streak change, not counted for accuracy.
+  if (neutral) return { ok: false, neutral: true, answered, base: 0, speed: 0, streakBonus: 0, boost: false, mult: 1, shield: false, partial: 0, penalty: 0, gained: 0, streak: ps.streak, left: { ...ps.left }, right: ps.right, total: ps.total };
   const use = (Array.isArray(armed) ? armed : []).filter((id, i, all) => game.powerups.includes(id) && (ps.left[id] || 0) > 0 && all.indexOf(id) === i);
   const r = { ok, answered, base: 0, speed: 0, streakBonus: 0, boost: false, mult: 1, shield: false, partial: 0, penalty: 0, gained: 0 };
   ps.total += 1;
@@ -217,6 +220,11 @@ function typedReviewHTML(v, big) {
   return `${mine}${ok ? '' : `<div class="fb-opt${big ? ' fb-big' : ''} ok"><span class="fb-opt-text">${escapeHTML((v.accepted || []).join(' / '))}</span><span class="fb-tag">${ico('check', 'ico-s')} Correct</span></div>`}`;
 }
 function reviewOptionsHTML(v, big) {
+  if (v.kind && typeof qkChoiceText === 'function') {
+    // Other question types (js/02d-kinds.js): what the player answered and the right answer, as text.
+    const mine = v.answered ? qkChoiceText(v.q || v, v.picked) : 'No answer';
+    return `<div class="fb-opt${big ? ' fb-big' : ''}${v.r?.neutral ? '' : v.r?.ok ? ' ok' : ' bad'}"><span class="fb-opt-text"><b>Your answer:</b> ${richText(mine)}</span></div>${v.answerLine ? `<div class="fb-opt ok${big ? ' fb-big' : ''}"><span class="fb-opt-text"><b>${v.r?.neutral ? 'A good answer' : 'Right answer'}:</b> ${richText(v.answerLine)}</span></div>` : ''}`;
+  }
   if (Array.isArray(v.accepted)) return typedReviewHTML(v, big);
   const rights = v.correct || [v.correctIndex];
   const picks = choiceList(v.picked);
@@ -236,7 +244,7 @@ const powerupsLeftHTML = (game, r) => {
 // Review mode. v = { who, qn, total, prompt, options, correctIndex, picked, answered, explanation, r, game, score, place, of, next: {id, label} | null, note }
 function answerReviewHTML(v) {
   const { r, game } = v;
-  const title = r.ok ? 'Correct!' : r.partial ? 'Partly right' : v.answered ? 'Not quite' : 'Time is up';
+  const title = r.neutral ? (v.answered ? 'Answer saved' : 'Time is up') : r.ok ? 'Correct!' : r.partial ? 'Partly right' : v.answered ? 'Not quite' : 'Time is up';
   const sub = r.ok ? [game.streak ? `${r.streak} in a row` : '', r.boost ? 'Boost used' : ''].filter(Boolean).join(' · ') : 'Take a moment to see why.';
   const how = r.ok
     ? [`${r.base} correct`, r.speed ? `${r.speed} speed` : '', r.streakBonus ? `${r.streakBonus} streak` : ''].filter(Boolean).join(' + ') + (r.boost ? `, then Boost ×${r.mult}` : '')
@@ -432,6 +440,17 @@ const hostPS = (host, player) => (player.ps ||= newPlayState(host.rules));
 // `items` rows are {prompt, options, accepted?, correct: [indexes], picked: choice|null, explanation}; live players get the same rows from the host.
 function answerReviewListHTML(items) {
   const rows = items.map((item, index) => {
+    if (item.kind) {
+      // Other question types: answers come as ready text. pending = an open answer the teacher has not marked yet.
+      const state = item.pending ? 'pending' : item.unscored ? 'saved' : item.ok ? 'ok' : 'bad';
+      const label = { pending: 'Waiting for your teacher', saved: 'Saved', ok: 'Correct', bad: 'Wrong' }[state];
+      return `<li class="end-review-row ${state === 'ok' ? 'is-ok' : state === 'bad' ? 'is-bad' : ''}">
+      <div class="end-review-top"><span class="end-review-num">${index + 1}</span><strong class="end-review-q">${richText(item.prompt)}</strong><span class="end-review-mark">${state === 'ok' || state === 'bad' ? ico(state === 'ok' ? 'check' : 'x', 'ico-s') : ''} ${label}</span></div>
+      <div class="end-review-line">Your answer: <strong>${richText(item.mine || 'No answer')}</strong></div>
+      ${item.right && state !== 'ok' ? `<div class="end-review-line">${item.unscored || item.pending ? 'A good answer' : 'Correct answer'}: <strong>${richText(item.right)}</strong></div>` : ''}
+      ${item.explanation ? `<div class="end-review-line end-review-why">${richText(item.explanation)}</div>` : ''}
+    </li>`;
+    }
     const text = Array.isArray(item.accepted);
     const right = text ? item.accepted.join(' / ') : (item.correct || []).map((at) => item.options?.[at]).filter((value) => value != null).join(', ');
     const picked = item.picked == null || item.picked === '' ? '' : text ? String(item.picked) : [].concat(item.picked ?? []).map((at) => item.options?.[at]).filter((value) => value != null).join(', ');

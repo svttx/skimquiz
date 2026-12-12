@@ -171,7 +171,7 @@ function pacedResolve(host, player, index, optionIndex, pu) {
     hostSend(player.fb, player.id);
     return true;
   }
-  const fx = scoreAnswer(host.rules, hostPS(host, player), { answered, ok, elapsed, duration: seconds * 1000, armed: cleanArmed(pu), part: host.rules.pts?.partial && answered ? partialCredit(question, optionIndex) : 0 });
+  const fx = scoreAnswer(host.rules, hostPS(host, player), { answered, ok, elapsed, duration: seconds * 1000, armed: cleanArmed(pu), part: host.rules.pts?.partial && answered ? partialCredit(question, optionIndex) : 0, neutral: !isScored(question) });
   const gained = fx.gained;
   player.score = addPoints(player.score, gained);
   player.answered = true;
@@ -180,6 +180,7 @@ function pacedResolve(host, player, index, optionIndex, pu) {
   stat.total += 1;
   if (answered) stat.got += 1;
   if (ok) stat.right += 1;
+  if (answered && (question.kind === 'open' || question.kind === 'cloud')) (stat.texts ||= []).push(String(optionIndex));
   (host.log[player.id] ||= [])[qIdx] = answered ? optionIndex : null;
   let isLast = index + 1 >= host.quiz.questions.length;
   if (host.masteryMode && player.mastery) {
@@ -207,7 +208,7 @@ function pacedResolve(host, player, index, optionIndex, pu) {
     return true;
   }
   const place = 1 + host.players.filter((item) => item.score > player.score).length;
-  player.fb = { type: 'paced_feedback', index, total: host.quiz.questions.length, ok, answered, gained, fx, prompt: question.prompt, score: player.score, correctIndex: question.correctIndex, correctIndexes: correctOf(question), options: question.options, ...(isText(question) ? { accepted: question.accepted, picked: optionIndex } : {}), explanation: question.explanation, place, of: host.players.length, last: isLast, teams: hostTeamBoard(host) };
+  player.fb = { type: 'paced_feedback', index, total: host.quiz.questions.length, ok, answered, gained, fx, prompt: question.prompt, score: player.score, correctIndex: question.correctIndex, correctIndexes: correctOf(question), options: question.options, ...(isText(question) ? { accepted: question.accepted, picked: optionIndex } : {}), ...(isSpecial(question) ? { kind: question.kind, answer: answerText(question), picked: optionIndex } : {}), explanation: question.explanation, place, of: host.players.length, last: isLast, teams: hostTeamBoard(host) };
   hostSend(player.fb, player.id);
   return true;
 }

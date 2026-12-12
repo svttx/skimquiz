@@ -104,8 +104,21 @@ function cleanAnswerKey(value) {
   if (!value || typeof value !== 'object' || !Array.isArray(value.q) || !value.q.length || value.q.length > 200) return null;
   const q = [];
   for (const item of value.q) {
+    const ints = (list, n, hi) => Array.isArray(list) && list.length === n && list.every((v) => Number.isInteger(v) && v >= 0 && v < hi);
+    const text = (v, max) => String(v ?? '').slice(0, max);
     if (item?.t === 't' && Array.isArray(item.a) && item.a.length && item.a.length <= 10) {
       q.push({ t: 't', a: item.a.map((text) => normText(text)).filter(Boolean), d: (Array.isArray(item.d) ? item.d : item.a).slice(0, 10).map((text) => String(text).slice(0, 160)) });
+    } else if ((item?.t === 'o' || item?.t === 'm') && Array.isArray(item.c) && item.c.length >= 2 && item.c.length <= 12 && ints(item.c, item.c.length, item.t === 'm' ? Math.min(12, Number(item.n) || 0) : item.c.length)) {
+      q.push({ t: item.t, c: item.c, n: item.t === 'm' ? Number(item.n) : item.c.length, d: text(item.d, 2000) }); // order / match: positions
+    } else if (item?.t === 'g' && Array.isArray(item.c) && item.c.length >= 2 && item.c.length <= 30 && Number.isInteger(item.n) && item.n >= 2 && item.n <= 8 && ints(item.c, item.c.length, item.n)) {
+      q.push({ t: 'g', c: item.c, n: item.n, d: text(item.d, 2000) }); // groups: group of each item
+    } else if (item?.t === 'b' && Array.isArray(item.d) && item.d.length >= 1 && item.d.length <= 6 && item.d.every((list) => Array.isArray(list) && list.length && list.length <= 10)) {
+      const d = item.d.map((list) => list.map((v) => text(v, 160)));
+      q.push({ t: 'b', a: d.map((list) => list.map((v) => normText(v))), d }); // blanks: accepted answers per blank
+    } else if (item?.t === 'h' && Array.isArray(item.s) && item.s.length >= 1 && item.s.length <= 5 && item.s.every((s) => Array.isArray(s) && s.length === 3 && s.every((v) => Number.isFinite(v) && v >= 0 && v <= 100))) {
+      q.push({ t: 'h', s: item.s, d: text(item.d, 200) }); // tap on the picture: x, y, radius in %
+    } else if (item?.t === 'u') {
+      q.push({ t: 'u', open: item.open === true, d: text(item.d, 1000) }); // poll / word cloud / open answer (marked by the teacher)
     } else if (item?.t === 'c' && Number.isInteger(item.n) && item.n >= 2 && item.n <= 12 && Array.isArray(item.c) && item.c.length && item.c.every((i) => Number.isInteger(i) && i >= 0 && i < item.n)) {
       q.push({ t: 'c', c: [...new Set(item.c)].sort((x, y) => x - y), n: item.n });
     } else return null;
@@ -123,10 +136,26 @@ function cleanAnswerKey(value) {
 // Marks a graded homework. Same points rule as the app (02c-game.js scoreAnswer) without the speed bonus, because answer times sent
 // by a student's device cannot be trusted. answers[i] is null (no answer), an option index, a list of indexes, typed text, or '-'
 // (not in this student's random set; only accepted when the quiz picks a random subset).
+// "9.8 ± 0.1", "9.8 +- 0.1" or "9.7..9.9" in a teacher's accepted answers: any number in the range is right (same as the app).
+const RANGE_NUM = '[-−]?\\d+(?:[.,]\\d+)?';
+const toNum = (t) => Number(String(t).replace('−', '-').replace(',', '.'));
+function numberInRange(accepted, typed) {
+  const m = String(typed ?? '').trim().match(new RegExp(`^(${RANGE_NUM})\\s*([^\\d]*)$`));
+  if (!m) return false;
+  const n = toNum(m[1]);
+  return (Array.isArray(accepted) ? accepted : []).some((answer) => {
+    const t = String(answer).trim();
+    let r = t.match(new RegExp(`^(${RANGE_NUM})\\s*(?:±|\\+-|\\+/-)\\s*(\\d+(?:[.,]\\d+)?)$`));
+    if (r) return Math.abs(n - toNum(r[1])) <= Math.abs(toNum(r[2])) + 1e-9;
+    r = t.match(new RegExp(`^(${RANGE_NUM})\\s*\\.\\.\\s*(${RANGE_NUM})$`));
+    return Boolean(r) && n >= Math.min(toNum(r[1]), toNum(r[2])) - 1e-9 && n <= Math.max(toNum(r[1]), toNum(r[2])) + 1e-9;
+  });
+}
 function gradeAnswers(key, answers) {
   const { pts } = key;
   let total = 0;
   let right = 0;
+  let open = null;
   const marks = [];
   key.q.forEach((item, i) => {
     const a = answers[i];
@@ -134,10 +163,31 @@ function gradeAnswers(key, answers) {
     let ok = false;
     let part = 0;
     let answered = false;
+    if (item.t === 'u') {
+      // No right answer. An open answer waits for the teacher ('?'); polls and word clouds do not count ('-').
+      const said = typeof a === 'string' ? a.replace(/\s+/g, ' ').trim().slice(0, 1000) : '';
+      if (item.open && said) { (open ||= {})[i] = said; marks.push('?'); } else marks.push('-');
+      return;
+    }
     if (item.t === 't') {
       const typed = typeof a === 'string' ? normText(a) : '';
       answered = Boolean(typed);
-      ok = answered && item.a.some((text) => normText(text) === typed); // keys saved before the kinder matching still work
+      ok = answered && (item.a.some((text) => normText(text) === typed) || numberInRange(item.d, a)); // keys saved before the kinder matching still work
+    } else if (item.t === 'o' || item.t === 'm' || item.t === 'g') {
+      const list = Array.isArray(a) && a.length === item.c.length && a.every((v) => Number.isInteger(v) && v >= 0 && v < Math.max(item.n, item.c.length)) && (item.t !== 'o' || new Set(a).size === a.length) ? a : null; // an order uses each item once
+      answered = Boolean(list);
+      ok = answered && list.every((v, j) => v === item.c[j]);
+      if (answered && !ok && pts.partial) part = list.filter((v, j) => v === item.c[j]).length / item.c.length;
+    } else if (item.t === 'b') {
+      const list = Array.isArray(a) && a.length === item.a.length ? a.map((v) => (typeof v === 'string' ? v : '')) : null;
+      answered = Boolean(list && list.some((v) => v.trim()));
+      const hits = answered ? list.filter((v, j) => (normText(v) && item.a[j].includes(normText(v))) || numberInRange(item.d[j], v)).length : 0;
+      ok = answered && hits === item.a.length;
+      if (answered && !ok && pts.partial) part = hits / item.a.length;
+    } else if (item.t === 'h') {
+      const at = Array.isArray(a) && a.length === 2 && a.every((v) => Number.isFinite(v)) ? a : null;
+      answered = Boolean(at);
+      ok = answered && item.s.some(([x, y, r]) => Math.hypot(at[0] - x, at[1] - y) <= r);
     } else if (a != null && a !== '-') {
       const picks = [...new Set((Array.isArray(a) ? a : [a]).filter((n) => Number.isInteger(n) && n >= 0 && n < item.n))].sort((x, y) => x - y);
       answered = picks.length > 0;
@@ -152,7 +202,7 @@ function gradeAnswers(key, answers) {
     if (ok) right += 1;
     marks.push(ok ? '1' : '0');
   });
-  return { s: Math.min(10_000_000, total), r: marks.join(''), right, asked: marks.filter((m) => m !== '-').length, total: key.q.length };
+  return { s: Math.min(10_000_000, total), r: marks.join(''), right, asked: marks.filter((m) => m === '0' || m === '1').length, total: key.q.length, ...(open ? { open } : {}) };
 }
 
 // Device lock for class-list homework (same as src/worker.js): the student's browser signs a single-use challenge with a key it cannot
@@ -280,11 +330,11 @@ function boardApi(req, res, p, url) {
     else if (hw && url.searchParams.get('answers') === '1') {
       if (!cfg?.key) sendJson(res, 404, { error: 'This homework is not graded by the server.' });
       else if (Date.now() <= cfg.due && !teacher()) sendJson(res, 403, { error: 'The answers are shown after the due date.', due: cfg.due });
-      else sendJson(res, 200, { answers: cfg.key.q.map((item) => (item.t === 't' ? { t: 't', d: item.d } : { t: 'c', c: item.c })), e: cfg.key.e || [] });
+      else sendJson(res, 200, { answers: cfg.key.q.map((item) => (item.t === 't' ? { t: 't', d: item.d } : item.t === 'c' ? { t: 'c', c: item.c } : { t: item.t, d: item.d })), e: cfg.key.e || [] });
     } else {
       const rows = board?.rows || [];
       const full = hw && teacher();
-      sendJson(res, 200, { rows: full ? rows : rows.map(({ r, ...row }) => row), until: board?.until || 0, ...(cfg ? { due: cfg.due, practice: cfg.practice, n: cfg.n || 0, graded: Boolean(cfg.key), roster: Boolean(cfg.roster), lock: Boolean(cfg.lock) } : {}), ...(full && cfg?.roster ? { devices: Object.fromEntries(Object.entries(board.devices || {}).map(([id, dev]) => [id, { tag: dev.tag, at: dev.at }])), flags: board.flags || [] } : {}) });
+      sendJson(res, 200, { rows: full ? rows : rows.map(({ r, o, ...row }) => row), until: board?.until || 0, ...(cfg ? { due: cfg.due, practice: cfg.practice, n: cfg.n || 0, graded: Boolean(cfg.key), roster: Boolean(cfg.roster), lock: Boolean(cfg.lock) } : {}), ...(full && cfg?.roster ? { devices: Object.fromEntries(Object.entries(board.devices || {}).map(([id, dev]) => [id, { tag: dev.tag, at: dev.at }])), flags: board.flags || [] } : {}) });
     }
     return true;
   }
@@ -320,6 +370,20 @@ function boardApi(req, res, p, url) {
     if (req.method === 'PATCH') {
       if (!teacher()) return sendJson(res, 403, { error: 'Only the teacher who assigned this homework can stop it.' });
       if (d.stop) { cfg.due = Math.min(cfg.due, Date.now()); saveBoardsSoon(); }
+      // The teacher marks an open answer in graded homework (same as the Worker).
+      if (d.mark && typeof d.mark.k === 'string' && Number.isInteger(d.mark.i) && cfg.key?.q?.[d.mark.i]?.t === 'u' && cfg.key.q[d.mark.i].open) {
+        const row = (board?.rows || []).find((item) => item.k === d.mark.k);
+        if (!row || typeof row.o?.[d.mark.i] !== 'string' || typeof row.r !== 'string') return sendJson(res, 404, { error: 'That answer was not found.' });
+        const was = row.r[d.mark.i];
+        const now = d.mark.ok ? '1' : '0';
+        const points = cfg.key.pts?.correct || 0;
+        row.s = Math.max(0, row.s + (now === '1' && was !== '1' ? points : 0) - (now === '0' && was === '1' ? points : 0));
+        row.r = row.r.slice(0, d.mark.i) + now + row.r.slice(d.mark.i + 1);
+        board.rows.sort((a, b) => b.s - a.s || String(a.n).localeCompare(String(b.n)));
+        saveBoardsSoon();
+        return sendJson(res, 200, { ok: true, s: row.s, r: row.r });
+      }
+
       if (typeof d.reset === 'string' && /^[a-z0-9]{6}$/.test(d.reset)) {
         delete (board.devices ||= {})[d.reset];
         delete (board.nonces ||= {})[d.reset];
@@ -437,7 +501,7 @@ function boardApi(req, res, p, url) {
         if ((target.perIp[ip] || 0) >= HW_ROWS_PER_IP) return sendJson(res, 429, { error: 'Too many results from this network.' });
         target.perIp[ip] = (target.perIp[ip] || 0) + 1;
       }
-      rows.push({ k, n: name, s: score, t: Date.now(), ...(sid ? { sid } : {}), ...(marks ? { r: marks } : {}) });
+      rows.push({ k, n: name, s: score, t: Date.now(), ...(sid ? { sid } : {}), ...(marks ? { r: marks } : {}), ...(result?.open ? { o: result.open } : {}) });
       if (sid && target.progress) delete target.progress[sid];
     } else if (cfg?.key && !cfg.practice) {
       return sendJson(res, 409, { error: 'You already handed in this homework.', submitted: true, s: found.s });
@@ -446,7 +510,7 @@ function boardApi(req, res, p, url) {
     }
     rows.sort((a, b) => b.s - a.s || String(a.n).localeCompare(String(b.n)));
     saveBoardsSoon();
-    sendJson(res, 200, { ok: true, rows: rows.map(({ r, ...row }) => row), until: target.until, ...(result ? { result } : {}) });
+    sendJson(res, 200, { ok: true, rows: rows.map(({ r, o, ...row }) => row), until: target.until, ...(result ? { result } : {}) });
   });
   return true;
 }
@@ -457,8 +521,8 @@ function secHeaders(host) {
     'x-content-type-options': 'nosniff',
     'x-frame-options': 'DENY',
     'referrer-policy': 'no-referrer',
-    'permissions-policy': 'camera=(), microphone=(), geolocation=()',
-    'content-security-policy': `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' https://fonts.gstatic.com; connect-src 'self'${self}; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'`,
+    'permissions-policy': 'camera=(), microphone=(self), geolocation=()', // the microphone only for recording a sound in the quiz maker
+    'content-security-policy': `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' https://fonts.gstatic.com; connect-src 'self'${self}; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'`,
   };
 }
 // Student codes, version 2 (same as the Worker's codeSeal): the browser sends a PBKDF2-stretched code key, and only an HMAC of it,

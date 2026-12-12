@@ -130,6 +130,38 @@ Supported frontmatter keys:
 | `seconds_per_question` | Time allowed per question, from 0 to 180 | `20` |
 | `shuffle_questions` | Shuffle questions and their options in solo play | `false` |
 
+### Other question types
+
+Add a `> Type:` line under the question heading. The maker's question-type menu writes the same lines for you.
+
+| Type | Lines under the question | Marked how |
+|---|---|---|
+| `order` | `- item` lines in the right order (2–12) | All in place = right; partial credit counts items in place |
+| `match` | `- left = right` lines (2–12) | Each left side must get its right side |
+| `groups` | `> Groups: A \| B`, then `- item = group` lines | Each item in its group |
+| `blanks` | `___` in the question for each gap (1–6), then one `= answer` line per gap; `\|` for several accepted answers | Every gap right; partial credit counts gaps |
+| `poll` | `- choice` lines | No right answer, no points; the class sees bars |
+| `open` | Optional `= model answer` | No points live; in graded homework the teacher marks each answer |
+| `cloud` | Nothing | No points; the teacher screen shows a word cloud |
+| `hotspot` | A picture, then `= x, y, radius` lines in % of the picture (up to 5) | A tap inside any circle is right |
+
+A typed answer can be a number with leeway: `= 9.8 ± 0.1`, `= 9.8 +- 0.1` or `= 9.7..9.9` (a comma also works as the decimal mark).
+
+```markdown
+## Put the planets in order from the Sun
+> Type: order
+- Mercury
+- Venus
+- Earth
+
+## Water boils at ___ °C, which is ___ °F
+> Type: blanks
+= 100
+= 212
+```
+
+Graded homework hides the answers of these types too: order and match items are shuffled in the student link, group and gap answers are replaced, and the server keeps the key. Exam mode, Mastery drills and My mistakes use only choice and typed questions. The plain `.txt` format has only choice and typed questions; Excel export keeps every type except tap-on-the-picture (it needs the picture), with a `Type` column.
+
 ### Classes and graded homework
 
 Everyday homework needs none of this: pick a due date and press **Assign as homework**. Everything below lives in the optional **Anti-cheat** section of the homework settings, closed and off by default. The teacher key (below) is always created, silently: it is what stops a student from deleting everyone's results, and the teacher never has to type or see it.

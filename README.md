@@ -6,16 +6,19 @@ A free quiz app for classrooms: live quiz games, homework, exam practice and fla
 runs on one laptop over the classroom Wi-Fi, on a school server, or on a free Cloudflare account, and works offline once opened.
 
 **What teachers get**
-- Live quiz games for up to 100 players: students join with a code from their phones.
-- Homework with a link: due date, optional opening time, automatic marking, results and a gradebook per class.
+- Live quiz games for up to 100 players: students join with a code from their phones. Teams with a team podium, and your own phone as a remote.
+- 12 question types: multiple choice, true/false, type the answer, numbers with leeway (9.8 ± 0.1), put in order, match pairs, sort into groups, fill several blanks, poll, open answer (you mark it), word cloud and tap on the picture.
+- Pictures, sounds (or record one with the microphone) and short videos in questions, plus a built-in picture library (clocks, fractions, shapes, the solar system and more) that works offline.
+- Homework with a link: due date, optional opening time, automatic marking, results and a gradebook per class. Give it to several classes at once, or again with new dates.
 - Classes with a personal code for each student, extra time for students who need it, and printable code slips.
-- Make quizzes in the app, import them from Excel (Kahoot and Wayground templates work too), or write them as text.
+- Make quizzes in the app, import them from Excel (Kahoot and Wayground templates work too), Quizlet or Google Forms, or write them as text. Folders and one-click copies keep the library tidy.
 - Print any quiz as a paper test in up to 4 versions with an answer key.
 - Interface in English, Kazakh, Russian and 7 more languages.
 
 **What students get**
 - Join without an account. A dropped connection or closed tab loses nothing: they carry on where they stopped.
 - "My mistakes": wrong answers saved on their own phone to practise again.
+- "My homework": every homework they opened, with what is still to do, on their own phone.
 - Works on older phones too: browsers that cannot run the modern version get an automatically converted copy.
 
 ---

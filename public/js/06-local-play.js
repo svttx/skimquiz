@@ -84,8 +84,9 @@ function pickFromPool(items, want, smart, ratio, mem) {
 }
 
 function prepareQuizQuestions(quiz, { all = false } = {}) {
-  const mapped = quiz.questions.map((question, orig) => {
+  const mappedAll = quiz.questions.map((question, orig) => {
     const topic = question.topic || '';
+    if (isSpecial(question)) return { ...qkPrepare(question, quiz.shuffleOptions), topic, orig }; // js/02d-kinds.js
     if (isText(question)) return { kind: 'text', prompt: question.prompt, options: [], accepted: [...question.accepted], correctIndex: -1, correctIndexes: [], multi: false, explanation: question.explanation, topic, image: question.image, orig };
     const right = correctOf(question);
     const paired = question.options.map((option, index) => ({ option, correct: right.includes(index) }));
@@ -93,6 +94,8 @@ function prepareQuizQuestions(quiz, { all = false } = {}) {
     const keys = randomized.map((item, index) => (item.correct ? index : -1)).filter((index) => index >= 0);
     return { prompt: question.prompt, options: randomized.map((item) => item.option), correctIndex: keys[0], correctIndexes: keys, multi: keys.length > 1, explanation: question.explanation, topic, image: question.image, orig };
   });
+  // Exam mode (js/06d-exam.js) shows multiple-choice and typed questions only; other types play in the normal game screen.
+  const mapped = quiz.design && !all ? mappedAll.filter((q) => !isSpecial(q)) : mappedAll;
   const cfg = parseExamConfig(quiz.exam || {});
   const mem = !all && quiz.design && cfg.smart !== 'off' ? loadExamMemory(quiz) : { seen: [], missed: [] };
   const smart = !all && quiz.design ? cfg.smart : 'off';
@@ -213,7 +216,7 @@ function localProgress(run) {
   return {
     v: 1,
     o: list.map((q) => q.orig),
-    x: run.quiz.shuffleOptions ? list.map((q) => (isText(q) ? 0 : q.options.map((option) => base[q.orig].options.indexOf(option)))) : 0,
+    x: list.map((q) => (isSpecial(q) ? q.perm || 0 : !run.quiz.shuffleOptions || isText(q) ? 0 : q.options.map((option) => base[q.orig].options.indexOf(option)))),
     i: next,
     l: run.log.slice(0, next).map((v) => (v === undefined ? null : v)),
     s: run.score,
@@ -228,6 +231,7 @@ function resumeQuestions(quiz, p) {
   if (!Array.isArray(p?.o) || !p.o.length || p.o.some((n) => !Number.isInteger(n) || n < 0 || n >= base.length) || new Set(p.o).size !== p.o.length) return null;
   const list = p.o.map((orig, at) => {
     const q = base[orig];
+    if (isSpecial(q)) return { ...qkPrepare(q, quiz.shuffleOptions, Array.isArray(p.x) ? p.x[at] : null), topic: q.topic || '', orig };
     if (isText(q)) return { kind: 'text', prompt: q.prompt, options: [], accepted: [...q.accepted], correctIndex: -1, correctIndexes: [], multi: false, explanation: q.explanation, topic: q.topic || '', image: q.image, orig };
     const perm = Array.isArray(p.x) && Array.isArray(p.x[at]) && p.x[at].length === q.options.length && new Set(p.x[at]).size === q.options.length && p.x[at].every((n) => Number.isInteger(n) && n >= 0 && n < q.options.length) ? p.x[at] : q.options.map((_, i) => i);
     const right = correctOf(q);
@@ -282,12 +286,18 @@ function renderLocalQuestion() {
     <h2 class="play-question">${richText(question.prompt)}</h2>
     ${mediaHTML(question.image)}
     ${question.multi ? '<div class="multi-hint" id="multiHint">Select all that apply</div>' : ''}
-    ${isText(question) ? typedInputHTML('localTyped') : `<div class="play-options${question.options.length > 6 ? ' dense' : ''}">${question.options.map((option, index) => `<button class="play-option" data-local-option="${index}"${question.multi ? ' aria-pressed="false"' : ''}><span class="option-letter">${String.fromCharCode(65 + index)}</span><span class="play-option-copy">${richText(option)}</span></button>`).join('')}</div>`}
+    ${isSpecial(question) ? qkInputHTML(question, 'local') : isText(question) ? typedInputHTML('localTyped') : `<div class="play-options${question.options.length > 6 ? ' dense' : ''}">${question.options.map((option, index) => `<button class="play-option" data-local-option="${index}"${question.multi ? ' aria-pressed="false"' : ''}><span class="option-letter">${String.fromCharCode(65 + index)}</span><span class="play-option-copy">${richText(option)}</span></button>`).join('')}</div>`}
     ${gameSlotsHTML(run.game)}<div id="localFeedback"></div>
     <div class="play-bottom"><span class="timer-chip" id="localTimer">${run.quiz.secondsPerQuestion ? `◷ ${run.remaining}s remaining` : '∞ No time limit'}</span><button class="button button-primary" id="localContinue" disabled>Submit answer</button></div>
   </div>`;
   $$('[data-local-option]').forEach((button) => button.addEventListener('click', () => selectLocalAnswer(Number(button.dataset.localOption))));
   $('#localContinue').addEventListener('click', () => submitLocalAnswer());
+  if (isSpecial(question)) {
+    qkMount($('#playStage'), question, (choice) => {
+      run.selected = choice;
+      $('#localContinue').disabled = choice === null;
+    }, () => run.locked);
+  }
   const typedBox = $('#localTyped');
   if (typedBox) {
     typedBox.addEventListener('input', () => { if (run.locked) return; run.selected = typedBox.value.trim() ? typedBox.value : null; $('#localContinue').disabled = run.selected === null; $('#localContinue').textContent = run.quiz.revealEnd ? (run.index === run.questions.length - 1 ? 'Finish' : 'Save and next →') : 'Check answer'; });
@@ -343,6 +353,18 @@ function submitLocalAnswer(timedOut = false) {
   const isCorrect = choiceOk(question, run.selected);
   run.log[run.index] = run.selected;
   const redeem = question.redeemOf != null;
+  if (isSpecial(question)) qkLock($('#playStage'), question, run.selected);
+  if (!isScored(question)) {
+    // Poll, open answer and word cloud: kept, no points, not counted as right or wrong.
+    run.answered += 1;
+    localCheckpoint(run);
+    if (run.quiz.revealEnd && !redeem) { run.index += 1; renderLocalQuestion(); return; }
+    const feedback = $('#localFeedback');
+    feedback.className = 'answer-feedback good';
+    feedback.innerHTML = `${run.selected === null ? 'Time is up.' : question.kind === 'poll' ? 'Thanks for voting.' : 'Your answer is saved.'} ${answerLineHTML(question)}${question.explanation ? ` ${richText(question.explanation)}` : ''}`;
+    localAfterAnswer(run);
+    return;
+  }
   // The quiz's points rule (02c-game.js scoreAnswer) for every path below.
   const seconds = run.quiz.secondsPerQuestion;
   const scoreThis = (game) => scoreAnswer(game, run.ps, { answered: run.selected !== null, ok: isCorrect, elapsed: seconds > 0 ? (seconds - run.remaining) * 1000 : 0, duration: seconds * 1000, armed: [], part: (game.pts?.partial ? partialCredit(question, run.selected) : 0) });
@@ -377,6 +399,11 @@ function submitLocalAnswer(timedOut = false) {
   feedback.className = `answer-feedback ${isCorrect ? 'good' : 'bad'}`;
   const pointsNote = plain.gained ? ` ${fmtPts(plain.gained)} points.` : '';
   feedback.innerHTML = timedOut ? `Time is up.${pointsNote} ${answerLineHTML(question)}${explanation}` : isCorrect ? `Correct!${pointsNote}${explanation}` : `${plain.partial ? 'Partly right.' : 'Not quite.'}${pointsNote} ${answerLineHTML(question)}${explanation}`;
+  localAfterAnswer(run);
+}
+
+// The Next button (and the automatic pause, if the quiz has one) after an answer.
+function localAfterAnswer(run) {
   $('#localContinue').disabled = false;
   $('#localContinue').textContent = run.index === run.questions.length - 1 ? 'See results' : 'Next question →';
   $('#localContinue').onclick = () => { run.index += 1; renderLocalQuestion(); };
@@ -447,7 +474,7 @@ function renderLocalResults() {
   stopLocalTimer();
   const run = state.localRun;
   if (run.homework?.graded) { homeworkFinishGraded(run); return; } // the server marks it (08b-homework.js)
-  const percent = Math.round((run.correct / run.questions.length) * 100);
+  const percent = Math.round((run.correct / Math.max(1, run.questions.filter(isScored).length)) * 100); // polls, open answers and word clouds do not count
   sqSound('finish');
   // "Answers at the end": the right answers appear only now, so this is when the wrong ones are kept for "My mistakes".
   if (run.quiz.revealEnd && typeof mistakesRecord === 'function') run.questions.forEach((question, index) => mistakesRecord(run.quiz, question, choiceOk(question, run.log[index] ?? null)));
@@ -456,7 +483,7 @@ function renderLocalResults() {
     <div class="result-score">${percent}%</div>
     <h2>${percent >= 80 ? 'Great sprint!' : percent >= 50 ? 'Nice run!' : 'Good practice.'}</h2>
     <p>You finished <strong>${escapeHTML(run.quiz.title)}</strong>.</p>
-    <div class="result-stats"><div class="result-stat"><strong>${run.correct}/${run.questions.length}</strong><span>Correct answers</span></div><div class="result-stat"><strong>${run.score.toLocaleString()}</strong><span>Points earned</span></div>${run.redeem ? `<div class="result-stat"><strong>${run.redeem.won}/${run.redeem.count}</strong><span>Redeemed (+${run.redeem.points.toLocaleString()})</span></div>` : ''}</div>
+    <div class="result-stats"><div class="result-stat"><strong>${run.correct}/${run.questions.filter(isScored).length}</strong><span>Correct answers</span></div><div class="result-stat"><strong>${run.score.toLocaleString()}</strong><span>Points earned</span></div>${run.redeem ? `<div class="result-stat"><strong>${run.redeem.won}/${run.redeem.count}</strong><span>Redeemed (+${run.redeem.points.toLocaleString()})</span></div>` : ''}</div>
     ${run.quiz.revealEnd ? localReviewHTML(run) : ''}
     <div class="actions" style="justify-content:center">${run.homework || run.quiz.mistakes ? '' : '<button class="button" id="localDrillBtn">Mastery Drill (5 at a time)</button>'}${mistakesLeft && !run.homework ? `<button class="button" id="localMistakesBtn">${run.quiz.mistakes ? `${mistakesLeft} still to learn` : `My mistakes (${mistakesLeft})`}</button>` : ''}<button class="button button-primary" id="finishLocalButton">Back to dashboard</button></div>
   </div>`;

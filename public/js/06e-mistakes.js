@@ -19,7 +19,7 @@ function mistakesId(title, prompt, options) {
 
 // question: as played (options may be shuffled; correctIndexes match them). ok: whether the student got it right.
 function mistakesRecord(quiz, question, ok) {
-  if (!question || typeof question.prompt !== 'string') return;
+  if (!question || typeof question.prompt !== 'string' || isSpecial(question)) return; // only choice and typed questions go to My mistakes
   const list = mistakesAll();
   const id = quiz?.mistakes ? quiz.questions?.[question.orig]?.mid : mistakesId(quiz?.title || '', question.prompt, question.kind === 'text' ? question.accepted : [...(question.options || [])].sort());
   if (!id) return;

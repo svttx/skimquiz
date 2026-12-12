@@ -70,6 +70,18 @@ function boardDevicesHTML(data, teacher) {
   return `<details class="board-questions"${flags ? ' open' : ''}><summary><strong>Phone check</strong> <span class="muted small">${flags ? `${(data.flags || []).length} thing${(data.flags || []).length === 1 ? '' : 's'} to look at` : 'all normal'}</span></summary>${flags ? `<ul class="device-flags">${flags}</ul>` : ''}<p class="muted small">Each student’s phone or computer gets a random label (it says nothing about the device). Anything odd shows above: treat it as a reason to ask the student, not as proof.</p><div class="player-list">${rows}</div></details>`;
 }
 
+// Open answers in graded homework wait for the teacher: one card per answer with right / wrong buttons.
+// Answers that were marked stay listed (with the mark) so a slip can be changed.
+function boardOpenHTML(data, teacher) {
+  const rows = (data.rows || []).filter((row) => row.o && typeof row.r === 'string');
+  if (!rows.length || !teacher.markUrl) return '';
+  const byQuestion = {};
+  rows.forEach((row) => Object.entries(row.o).forEach(([i, text]) => (byQuestion[i] ||= []).push({ row, text, mark: row.r[i] })));
+  const waiting = Object.values(byQuestion).flat().filter((item) => item.mark === '?').length;
+  const blocks = Object.keys(byQuestion).sort((a, b) => a - b).map((i) => `<div class="open-mark-q"><p><strong>${Number(i) + 1}. ${richText(teacher.prompts?.[i] || '')}</strong></p>${byQuestion[i].map(({ row, text, mark }) => `<div class="open-mark${mark === '1' ? ' is-ok' : mark === '0' ? ' is-bad' : ''}"><div><span class="muted small">${escapeHTML(row.n)}</span><p translate="no">${escapeHTML(text)}</p></div><div class="open-mark-buttons"><button class="small-button" type="button" data-open-mark="${escapeHTML(row.k)}" data-i="${escapeHTML(i)}" data-ok="1" aria-pressed="${mark === '1'}" aria-label="Right">${ico('check', 'ico-s')}</button><button class="small-button" type="button" data-open-mark="${escapeHTML(row.k)}" data-i="${escapeHTML(i)}" data-ok="0" aria-pressed="${mark === '0'}" aria-label="Wrong">${ico('x', 'ico-s')}</button></div></div>`).join('')}</div>`).join('');
+  return `<details class="board-questions" open><summary><strong>Open answers to mark</strong> <span class="muted small">${waiting ? `${waiting} waiting` : 'all marked'}</span></summary>${blocks}</details>`;
+}
+
 function boardTeacherHTML(data, teacher) {
   const rows = data.rows || [];
   const missing = boardMissing(data, teacher);
@@ -77,7 +89,7 @@ function boardTeacherHTML(data, teacher) {
   if (!rows.length) return missingHTML ? `${missingHTML}${boardDevicesHTML(data, teacher)}<div class="actions" style="margin-top:12px"><button class="button" type="button" data-board-xlsx>Download results (Excel)</button><button class="button" type="button" data-board-csv>CSV</button></div>` : '';
   const stats = boardQuestionStats(rows, teacher.prompts || []);
   const table = stats.length ? `<details class="board-questions" open><summary><strong>Per question</strong> <span class="muted small">(hardest first)</span></summary><div class="player-list">${[...stats].filter((q) => q.asked).sort((a, b) => a.pct - b.pct).map((q) => `<div class="player-row"><span>Q${q.i + 1}. ${escapeHTML(String(q.prompt).slice(0, 120))}</span><span><strong>${q.pct}%</strong> right <span class="muted small">(${q.right}/${q.asked})</span></span></div>`).join('')}</div></details>` : '<p class="muted small">Per-question results appear for students who finish with this version of the app.</p>';
-  return `${missingHTML}${boardDevicesHTML(data, teacher)}${table}<div class="actions" style="margin-top:12px"><button class="button" type="button" data-board-xlsx>Download results (Excel)</button><button class="button" type="button" data-board-csv>CSV</button></div>`;
+  return `${missingHTML}${boardDevicesHTML(data, teacher)}${boardOpenHTML(data, teacher)}${table}<div class="actions" style="margin-top:12px"><button class="button" type="button" data-board-xlsx>Download results (Excel)</button><button class="button" type="button" data-board-csv>CSV</button></div>`;
 }
 
 function boardCSV(data, teacher, format = 'csv') {
@@ -111,6 +123,14 @@ function boardWatch(el, path, myKey, emptyText, opts = {}) {
   if (opts.teacher) el.onclick = async (event) => {
     if (event.target.closest('[data-board-csv]') && latest) boardCSV(latest, opts.teacher);
     if (event.target.closest('[data-board-xlsx]') && latest) boardCSV(latest, opts.teacher, 'xlsx');
+    const mark = event.target.closest('[data-open-mark]');
+    if (mark && opts.teacher.markUrl) {
+      el.querySelectorAll('[data-open-mark]').forEach((button) => { button.disabled = true; });
+      const response = await fetch(new URL(opts.teacher.markUrl, getApiBase()), { method: 'PATCH', headers: { 'content-type': 'application/json', ...(opts.headers || {}) }, body: JSON.stringify({ mark: { k: mark.dataset.openMark, i: Number(mark.dataset.i), ok: mark.dataset.ok === '1' } }) }).catch(() => null);
+      if (!response?.ok) toast('Could not save the mark. Check your internet and try again.', 'error');
+      boardWatch(el, path, myKey, emptyText, opts);
+      return;
+    }
     const reset = event.target.closest('[data-dev-reset]');
     if (reset && opts.teacher.resetUrl) {
       if (!window.confirm(i18nT('Reset this student\'s phone? The next phone or computer they use becomes theirs.'))) return;
