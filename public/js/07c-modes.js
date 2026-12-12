@@ -88,22 +88,22 @@ function hostTeamsHTML(host) {
   return teams?.length ? `<div class="player-list"><div class="player-list-head"><span>TEAMS</span><span>average score</span></div>${boardTextHTML(teams, null, 6)}</div>` : '';
 }
 
-// --- host: student-paced engine (also powers live ADHD Mastery mode: 5 at a time, missed questions return 2 cards later until mastered) ---
-function adhdInitPlayer(host, player) {
+// --- host: student-paced engine (also powers live Mastery mode: 5 at a time, missed questions return 2 cards later until mastered) ---
+function masteryInitPlayer(host, player) {
   const total = host.quiz.questions.length;
   const first = [];
   for (let i = 0; i < Math.min(5, total); i += 1) first.push(i);
-  player.adhd = { queue: first, nextChunk: first.length, mastered: 0, need: {}, hits: {} };
-  player.qIdx = player.adhd.queue.shift();
+  player.mastery = { queue: first, nextChunk: first.length, mastered: 0, need: {}, hits: {} };
+  player.qIdx = player.mastery.queue.shift();
 }
-const pacedQIdx = (host, player) => (host.adhdMode || player.redeem?.on ? player.qIdx : player.qi);
+const pacedQIdx = (host, player) => (host.masteryMode || player.redeem?.on ? player.qIdx : player.qi);
 
 /* ---------- Redemption questions in student-paced rooms ----------
    When a player reaches the end, they get another try at a few questions they missed (same count as solo play: 1, plus 1 per 15
    questions, 3 at most). A right answer adds the question's points; nothing is taken away and the question statistics keep the
    first try. Host-paced rooms move everyone together, so they have no redemption round. */
 function pacedStartRedemption(host, player) {
-  if (!host.redemption || player.redeem || host.adhdMode) return false;
+  if (!host.redemption || player.redeem || host.masteryMode) return false;
   const total = host.quiz.questions.length;
   const log = host.log[player.id] || [];
   const missed = host.quiz.questions.map((question, index) => (choiceOk(question, log[index] ?? null) ? -1 : index)).filter((index) => index >= 0);
@@ -121,7 +121,7 @@ function pacedStart(host) {
   host.players.forEach((player) => {
     player.qi = 0;
     player.done = false;
-    if (host.adhdMode) adhdInitPlayer(host, player);
+    if (host.masteryMode) masteryInitPlayer(host, player);
   });
   host.players.forEach((player) => pacedSendQuestion(host, player, false));
   renderHostPanel();
@@ -130,7 +130,7 @@ function pacedStart(host) {
 function pacedJoin(host, id) {
   const player = host.players.find((item) => item.id === id);
   if (!player) return;
-  if (player.qi == null) { player.qi = 0; if (host.adhdMode) adhdInitPlayer(host, player); }
+  if (player.qi == null) { player.qi = 0; if (host.masteryMode) masteryInitPlayer(host, player); }
   if (player.done) { player.reviewSent = false; hostSendReview(host, player); hostSend(pacedFinishedMessage(host, true), id); }
   else if (player.fb) hostSend(player.fb, id); // reconnected while looking at feedback: show it again
   else pacedSendQuestion(host, player, player.qStart != null);
@@ -182,8 +182,8 @@ function pacedResolve(host, player, index, optionIndex, pu) {
   if (ok) stat.right += 1;
   (host.log[player.id] ||= [])[qIdx] = answered ? optionIndex : null;
   let isLast = index + 1 >= host.quiz.questions.length;
-  if (host.adhdMode && player.adhd) {
-    const ad = player.adhd;
+  if (host.masteryMode && player.mastery) {
+    const ad = player.mastery;
     const need = ad.need[qIdx] || 1;
     if (ok) {
       ad.hits[qIdx] = (ad.hits[qIdx] || 0) + 1;
@@ -233,9 +233,9 @@ function pacedNext(id, index) {
   if (index === player.qi && player.fb) {
     player.qi += 1;
     player.fb = null;
-    if (host.adhdMode && player.adhd) {
-      if (!player.adhd.queue.length) { player.done = true; hostSendReview(host, player); hostSend(pacedFinishedMessage(host, true), id); return true; }
-      player.qIdx = player.adhd.queue.shift();
+    if (host.masteryMode && player.mastery) {
+      if (!player.mastery.queue.length) { player.done = true; hostSendReview(host, player); hostSend(pacedFinishedMessage(host, true), id); return true; }
+      player.qIdx = player.mastery.queue.shift();
       pacedSendQuestion(host, player, false);
       return true;
     }
@@ -321,7 +321,7 @@ function renderLivePacedFeedback() {
   }
   const answer = Array.isArray(f.accepted) ? f.accepted.join(' / ') : (f.correctIndexes || [f.correctIndex]).map((index) => f.options?.[index]).filter(Boolean).join(', ');
   const board = f.teams?.length ? `<div class="board-text">${boardTextHTML(f.teams, player.team ? `team-${player.team.index}` : null, 6)}</div>` : '';
-  $('#livePlayerStage').innerHTML = `<div class="play-card result-hero"><div class="result-score">${f.ok ? '✓' : '✗'}</div><h2>${f.redeem ? (f.ok ? 'Won back!' : f.answered ? 'Not this time' : 'Time is up') : f.ok ? 'Correct!' : f.fx?.partial ? 'Partly right' : f.answered ? 'Not quite' : 'Time is up'}</h2>${f.ok ? `<p>${fmtPts(Number(f.gained) || 0)} points</p>` : `${Number(f.gained) ? `<p>${fmtPts(Number(f.gained))} points</p>` : ''}<p>The correct answer was <strong>${escapeHTML(answer)}</strong>.</p>`}${f.explanation ? `<p>${escapeHTML(f.explanation)}</p>` : ''}<p><strong>You are ${ordinal(f.place)} of ${f.of}</strong> · ${Number(f.score).toLocaleString()} points</p>${board}<button class="button button-primary" id="liveNextButton">${f.last ? 'See results' : 'Next question →'}</button></div>`;
+  $('#livePlayerStage').innerHTML = `<div class="play-card result-hero"><div class="result-score">${f.ok ? '✓' : '✗'}</div><h2>${f.redeem ? (f.ok ? 'Won back!' : f.answered ? 'Not this time' : 'Time is up') : f.ok ? 'Correct!' : f.fx?.partial ? 'Partly right' : f.answered ? 'Not quite' : 'Time is up'}</h2>${f.ok ? `<p>${fmtPts(Number(f.gained) || 0)} points</p>` : `${Number(f.gained) ? `<p>${fmtPts(Number(f.gained))} points</p>` : ''}<p>The correct answer was <strong>${richText(answer)}</strong>.</p>`}${f.explanation ? `<p>${richText(f.explanation)}</p>` : ''}<p><strong>You are ${ordinal(f.place)} of ${f.of}</strong> · ${Number(f.score).toLocaleString()} points</p>${board}<button class="button button-primary" id="liveNextButton">${f.last ? 'See results' : 'Next question →'}</button></div>`;
   $('#liveNextButton').addEventListener('click', () => playerSendNext(f.index));
 }
 

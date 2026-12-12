@@ -7,6 +7,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
@@ -76,14 +77,17 @@ const HW_PUT_MAX = 600_000; // characters of a homework registration (the answer
 // spaces around = + * / ^ < > are ignored. Same function in public/js/01-core.js, src/worker.js and lan-hub.mjs.
 const TYPED_LOOKALIKE = { a: 'а', c: 'с', e: 'е', o: 'о', p: 'р', x: 'х', y: 'у', k: 'к', m: 'м', h: 'н', t: 'т', b: 'в', i: 'и', 'ә': 'а', 'ғ': 'г', 'қ': 'к', 'ң': 'н', 'ө': 'о', 'ұ': 'у', 'ү': 'у', 'һ': 'х', 'і': 'и', 'ё': 'е' };
 function normText(value) {
-  let s = String(value == null ? '' : value).normalize('NFKD').toLowerCase();
+  // ≠ (and !=) is kept apart first: NFKD would split it into = and a slash mark that is then dropped, making x ≠ y equal x = y.
+  let s = String(value == null ? '' : value).replace(/!=|\u2260/g, '\u0002').normalize('NFKD').toLowerCase();
   s = s.replace(/[̀-̅̇-ͯـً-ْ]/g, '').normalize('NFC'); // accents and Arabic vowel marks; й keeps its breve
   s = s.replace(/(\d)[,.](\d)/g, '$1\u0001$2'); // a decimal comma or point is the same
+  // Formula marks are invisible: H_2O, H_{2}O, H₂O and H2O match, so do x^2, x² and x2; ->, <=, >= match →, ≤, ≥.
+  s = s.replace(/[_^]\{([^{}]{0,20})\}/g, '$1').replace(/_(?=[\da-z+-])/g, '').replace(/\^/g, '').replace(/->/g, '→').replace(/<=/g, '≤').replace(/>=/g, '≥');
   s = s.replace(/["'`´‘’“”«»„‚(){}[\]!?¡¿;:…,.]/g, ' ').replace(/\u0001/g, '.');
   s = s.replace(/[‐‑‒–—―−]/g, '-').replace(/-(?!\d)/g, ' '); // a dash between words is a space; a minus before a number stays
-  s = s.replace(/\s*([=+*/^<>×÷])\s*/g, '$1');
+  s = s.replace(/\s*([=+*/^<>×÷→≤≥\u0002])\s*/g, '$1');
   s = Array.from(s, (ch) => TYPED_LOOKALIKE[ch] || ch).join('');
-  return s.replace(/\s+/g, ' ').trim().slice(0, 160);
+  return s.replace(/\u0002/g, '≠').replace(/\s+/g, ' ').trim().slice(0, 160);
 }
 
 // Class list for one homework: {studentId: SHA-256("homeworkId:studentId:CODE")}. Names never reach the server.
@@ -301,7 +305,7 @@ function boardApi(req, res, p, url) {
       if (d.key && !answerKey) return sendJson(res, 400, { error: 'Bad answer key' });
       const target = boardMake(key);
       if (!target) return sendJson(res, 507, { error: 'The hub is full. Restart it to clear old results.' });
-      target.cfg = { del: d.del, due: Math.round(d.due), practice: d.practice === true, proof: isHex64(d.proof) ? d.proof : '', n: Math.max(0, Math.min(200, Number.parseInt(d.n, 10) || 0)), ...(roster ? { roster } : {}), ...(answerKey ? { key: answerKey } : {}), ...(roster && d.lock === true ? { lock: true } : {}) };
+      target.cfg = { del: d.del, due: Math.round(d.due), open: Number.isFinite(d.open) && d.open > now - 86400000 && d.open < d.due - 60000 ? Math.round(d.open) : 0, practice: d.practice === true, proof: isHex64(d.proof) ? d.proof : '', n: Math.max(0, Math.min(200, Number.parseInt(d.n, 10) || 0)), ...(roster ? { roster } : {}), ...(answerKey ? { key: answerKey } : {}), ...(roster && d.lock === true ? { lock: true } : {}) };
       target.until = target.cfg.due + HW_KEEP_AFTER_DUE_MS;
       saveBoardsSoon();
       return sendJson(res, 200, { ok: true, until: target.until });
@@ -361,8 +365,20 @@ function boardApi(req, res, p, url) {
     if (cfg) {
       if (Date.now() > cfg.due + HW_GRACE_MS) return sendJson(res, 403, { error: 'This homework is closed.' });
       if (cfg.proof && !safeEqual(sha256(String(d.p || '')), cfg.proof)) return sendJson(res, 403, { error: 'Open the homework link from your teacher.' });
+      if (cfg.open && Date.now() < cfg.open - 60 * 1000) return sendJson(res, 403, { error: 'This homework has not opened yet.', opens: cfg.open });
     }
     const existing = board?.rows.find((row) => row.k === k);
+    // Sealed progress during a run (same as the Worker): the hub stores it but cannot read it; deleted at hand-in.
+    if (d.op === 'progress' || d.op === 'progress-get') {
+      if (!sid || !board) return sendJson(res, 400, { error: 'Progress is kept for class-list homework only.' });
+      board.progress ||= {};
+      if (existing && !cfg?.practice) { delete board.progress[sid]; return sendJson(res, 200, { ok: true, submitted: true }); }
+      if (d.op === 'progress-get') return sendJson(res, 200, { ok: true, d: board.progress[sid]?.d || null });
+      if (typeof d.d !== 'string' || d.d.length > 24000 || !/^[A-Za-z0-9_-]+$/.test(d.d)) return sendJson(res, 400, { error: 'Bad progress' });
+      board.progress[sid] = { d: d.d, t: Date.now() };
+      saveBoardsSoon();
+      return sendJson(res, 200, { ok: true });
+    }
     if (cfg?.lock && sid) {
       board.devices ||= {};
       board.nonces ||= {};
@@ -422,6 +438,7 @@ function boardApi(req, res, p, url) {
         target.perIp[ip] = (target.perIp[ip] || 0) + 1;
       }
       rows.push({ k, n: name, s: score, t: Date.now(), ...(sid ? { sid } : {}), ...(marks ? { r: marks } : {}) });
+      if (sid && target.progress) delete target.progress[sid];
     } else if (cfg?.key && !cfg.practice) {
       return sendJson(res, 409, { error: 'You already handed in this homework.', submitted: true, s: found.s });
     } else if ((cfg?.key || d.b === 1) && (!cfg || cfg.practice) && score > found.s) {
@@ -536,6 +553,7 @@ function shareApi(req, res, p, url) {
       .filter((item) => !f.lang || String(item.lang || '').toLowerCase() === f.lang)
       .filter((item) => !f.open || (item.dl !== false && item.reuse !== false))
       .filter((item) => !f.q || `${item.title} ${item.description}`.toLowerCase().includes(f.q))
+      .sort((a, b) => b.at - a.at).slice(0, 5000) // only the newest 5,000 are listed (same as the Worker)
       .sort((a, b) => (f.sort === 'most' ? count(b) - count(a) : f.sort === 'few' ? count(a) - count(b) : 0) || b.at - a.at || (b.id < a.id ? -1 : 1));
     const from = Math.max(0, Number.parseInt(url.searchParams.get('cursor'), 10) || 0);
     return sendJson(res, 200, { items: items.slice(from, from + 30), cursor: from + 30 < items.length ? String(from + 30) : null });
@@ -670,14 +688,34 @@ const server = http.createServer((req, res) => {
     // Running the source folder: there is no converted /js-es5/ copy, so the browser gets the /js/ file (works on modern browsers).
     if (err && p.startsWith('/js-es5/')) return fs.readFile(path.join(ROOT, 'js', path.basename(p)), (err2, body2) => {
       if (err2) { res.writeHead(404); return res.end('Not found'); }
-      res.writeHead(200, { ...secHeaders(req.headers.host), 'content-type': MIME['.js'], 'cache-control': 'no-cache' });
-      res.end(body2);
+      sendStatic(req, res, MIME['.js'], body2);
     });
     if (err) { res.writeHead(404); return res.end('Not found'); }
-    res.writeHead(200, { ...secHeaders(req.headers.host), 'content-type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'cache-control': 'no-cache' });
-    res.end(body);
+    sendStatic(req, res, MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', body);
   });
 });
+
+// Static files: an ETag so a phone that already has a file gets a tiny "304 Not Modified", and gzip for text, so 30 phones joining
+// at once over the classroom router download about a quarter of the bytes. Compressed copies are kept in memory by content hash.
+const gzipCache = new Map();
+function sendStatic(req, res, type, body) {
+  const etag = `"${crypto.createHash('sha1').update(body).digest('base64url').slice(0, 16)}"`;
+  const headers = { ...secHeaders(req.headers.host), 'content-type': type, 'cache-control': 'no-cache', etag, vary: 'accept-encoding' };
+  if (req.headers['if-none-match'] === etag) { res.writeHead(304, headers); return res.end(); }
+  const text = /^(text\/|application\/(javascript|json|manifest\+json)|image\/svg)/.test(type);
+  if (text && body.length > 1024 && /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) {
+    let gz = gzipCache.get(etag);
+    if (!gz) {
+      gz = zlib.gzipSync(body, { level: 9 });
+      if (gzipCache.size > 300) gzipCache.clear();
+      gzipCache.set(etag, gz);
+    }
+    res.writeHead(200, { ...headers, 'content-encoding': 'gzip', 'content-length': gz.length });
+    return res.end(gz);
+  }
+  res.writeHead(200, { ...headers, 'content-length': body.length });
+  res.end(body);
+}
 
 function frame(op, data) {
   const b = Buffer.from(data), n = b.length;

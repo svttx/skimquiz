@@ -11,6 +11,7 @@ let fromPlayers = 0; host.ws.onmessage = (e) => { const m = JSON.parse(e.data); 
 const t0 = Date.now();
 const players = [];
 for (let wave = 0; wave < 4; wave++) players.push(...await Promise.all(Array.from({ length: 25 }, (_, i) => open(`/room/${code}?role=player&name=P${wave * 25 + i}&jp=${proof}`))));
+await sleep(500); // the welcome message can arrive just after the socket opens
 const joined = players.filter((p) => p.hello).length;
 console.log(`joins: ${joined}/100 in ${Date.now() - t0} ms`);
 const extra = await open(`/room/${code}?role=player&name=Extra&jp=${proof}`); await sleep(300);

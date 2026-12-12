@@ -53,9 +53,9 @@ async function hostLiveQuiz() {
   const liveQuiz = lesson ? { ...saved.parsed, slides, questions: slides, secondsPerQuestion: 0, countdownSeconds: 0, breakSeconds: 0, animation: '' } : { ...saved.parsed, questions: prepareQuizQuestions(saved.parsed) };
   state.host = { lesson, deck, quiz: liveQuiz, expiresAt, direct: new Map(), token: makeId(), players: [], status: 'connecting', questionIndex: -1, answeredCount: 0, scores: [], qStats: [], answers: {}, tries: 0, opened: false, images: {}, imgHave: {} };
   Object.assign(state.host, readRoomOptions(lesson));
-  state.host.adhdMode = !lesson && Boolean(saved.parsed.adhdMode);
+  state.host.masteryMode = !lesson && Boolean(saved.parsed.masteryMode);
   state.host.redemption = !lesson && Boolean(saved.parsed.redemption);
-  if (state.host.adhdMode) state.host.paced = true;
+  if (state.host.masteryMode) state.host.paced = true;
   state.host.rules = lesson ? parseGame({}) : roomGameRules(); // streaks, power-ups and answer feedback (02c-game.js)
   // `reveal_answers: end`: players see nothing right or wrong (and no points) until they finish; streaks and power-ups are off.
   state.host.revealEnd = !lesson && Boolean(saved.parsed.revealEnd);
@@ -592,7 +592,7 @@ function hostToggleLock() {
 
 // Results as a spreadsheet: one row per player with every question marked right (1), wrong (0) or not answered (blank),
 // plus the share of the class that got each question right. Built in this browser; nothing is uploaded.
-function hostResultsCSV() {
+function hostResultsCSV(format = 'csv') {
   const host = state.host;
   if (!host || host.lesson) return;
   const questions = host.quiz.questions;
@@ -608,7 +608,7 @@ function hostResultsCSV() {
   });
   const blank = host.teams ? ['', '', '', '', '', ''] : ['', '', '', '', ''];
   const prompts = questions.map((q) => String(q.prompt || '').slice(0, 200));
-  downloadCSV(`${String(host.quiz.title || 'live-quiz').replace(/[^0-9A-Za-z\u00C0-\uFFFF]+/g, '-').slice(0, 60)}-results.csv`, [head, ...rows, [], ['% correct', ...blank.slice(1), ...pct], ['Question', ...blank.slice(1), ...prompts]]);
+  downloadTable(`${String(host.quiz.title || 'live-quiz').replace(/[^0-9A-Za-z\u00C0-\uFFFF]+/g, '-').slice(0, 60)}-results.csv`, [head, ...rows, [], ['% correct', ...blank.slice(1), ...pct], ['Question', ...blank.slice(1), ...prompts]], format);
 }
 
 // Leaving keeps the nickname and points list on the server for 7 days (see 08c-board.js); the CSV button keeps a full copy.
@@ -673,7 +673,7 @@ function hostRevealChartHTML(host) {
     : question.options.map((text, index) => ({ label: String.fromCharCode(65 + index), text, n: stat.counts?.[index] || 0, ok: correctOf(question).includes(index), k: index % 6 }));
   if (blank) rows.push({ label: '–', text: 'No answer', n: blank, ok: false, none: true });
   const max = Math.max(1, ...rows.map((row) => row.n));
-  return `<div class="host-bars" aria-label="Answers per option">${rows.map((row) => `<div class="host-bar-row${row.ok ? ' ok' : ''}${row.none ? ' none' : ''}"${row.k != null ? ` data-k="${row.k}"` : ''}><span class="host-bar-letter">${row.label}</span><span class="host-bar-text">${escapeHTML(row.text)}${row.ok && !isText(question) ? ` ${ico('check', 'ico-s')}` : ''}</span><span class="host-bar-track"><span class="host-bar-fill" style="width:${Math.round((row.n / max) * 100)}%"></span></span><strong class="host-bar-n">${row.n}</strong></div>`).join('')}</div>`;
+  return `<div class="host-bars" aria-label="Answers per option">${rows.map((row) => `<div class="host-bar-row${row.ok ? ' ok' : ''}${row.none ? ' none' : ''}"${row.k != null ? ` data-k="${row.k}"` : ''}><span class="host-bar-letter">${row.label}</span><span class="host-bar-text">${richText(row.text)}${row.ok && !isText(question) ? ` ${ico('check', 'ico-s')}` : ''}</span><span class="host-bar-track"><span class="host-bar-fill" style="width:${Math.round((row.n / max) * 100)}%"></span></span><strong class="host-bar-n">${row.n}</strong></div>`).join('')}</div>`;
 }
 
 // Top three on the final screen: nickname and points only, 2nd / 1st / 3rd like a podium.
@@ -815,11 +815,11 @@ function renderHostPanel() {
     ${hostModeNote(host)}
     ${hostDirectNote(host)}
     ${hostImageNote(host)}
-    ${host.lesson ? lessonSlideHTML(host) : host.currentPrompt ? `<div class="host-question-info"><strong>${escapeHTML(host.currentPrompt)}</strong>${host.currentImage ? mediaHTML(host.currentImage, 'Image not found on this device.') : ''}<span id="hostAnsweredMeta">${escapeHTML(hostQuestionMetaText(host))}</span></div>` : ''}
+    ${host.lesson ? lessonSlideHTML(host) : host.currentPrompt ? `<div class="host-question-info"><strong>${richText(host.currentPrompt)}</strong>${host.currentImage ? mediaHTML(host.currentImage, 'Image not found on this device.') : ''}<span id="hostAnsweredMeta">${escapeHTML(hostQuestionMetaText(host))}</span></div>` : ''}
     ${!host.lesson && host.status === 'review' && !host.revealEnd ? hostRevealChartHTML(host) : ''}
     ${!host.lesson && host.status === 'finished' ? hostPodiumHTML(host) : ''}
     ${host.lesson ? '' : hostLeaderboardHTML(host, players)}
-    <div class="host-controls"><span class="host-status">${escapeHTML(statusLabel)}<span id="hostBreakNote">${escapeHTML(hostBreakText(host))}</span></span><div class="heading-actions">${host.resumeKey && host.opened && host.status !== 'finished' ? '<button class="small-button" type="button" id="hostContinueButton" title="Take this game over on another phone or computer">Continue on another device</button>' : ''}${host.lesson ? '' : `<label class="check-row" style="font-size:13px;font-weight:600"><input type="checkbox" id="hostKeepDetails"${host.keepDetails !== false ? ' checked' : ''}><span>Store details (default)</span></label>`}${control}${!host.lesson && (host.status === 'finished' || host.qStats.some(Boolean)) ? '<button class="button" id="hostCsvButton" type="button">Download results (CSV)</button>' : ''}<button class="button button-secondary" id="hostEndButton">${host.status === 'finished' ? 'Close session' : 'Stop live session'}</button></div></div>
+    <div class="host-controls"><span class="host-status">${escapeHTML(statusLabel)}<span id="hostBreakNote">${escapeHTML(hostBreakText(host))}</span></span><div class="heading-actions">${host.resumeKey && host.opened && host.status !== 'finished' ? '<button class="small-button" type="button" id="hostContinueButton" title="Take this game over on another phone or computer">Continue on another device</button>' : ''}${host.lesson ? '' : `<label class="check-row" style="font-size:13px;font-weight:600"><input type="checkbox" id="hostKeepDetails"${host.keepDetails !== false ? ' checked' : ''}><span>Store details (default)</span></label>`}${control}${!host.lesson && (host.status === 'finished' || host.qStats.some(Boolean)) ? '<button class="button" id="hostXlsxButton" type="button">Download results (Excel)</button><button class="button" id="hostCsvButton" type="button">CSV</button>' : ''}<button class="button button-secondary" id="hostEndButton">${host.status === 'finished' ? 'Close session' : 'Stop live session'}</button></div></div>
   </div>`;
   hydrateMedia($('#hostStage'));
   if (lbScroll) { const box = $('#hostStage .lb-scroll'); if (box) box.scrollTop = lbScroll; }
@@ -828,7 +828,8 @@ function renderHostPanel() {
   $('[data-qr-toggle]')?.addEventListener('click', () => { host.qrBig = !host.qrBig; renderHostPanel(); });
   $$('[data-lock-toggle]', $('#hostStage')).forEach((button) => button.addEventListener('click', hostToggleLock));
   $$('[data-kick]', $('#hostStage')).forEach((button) => button.addEventListener('click', () => hostKick(button.dataset.kick)));
-  $('#hostCsvButton')?.addEventListener('click', hostResultsCSV);
+  $('#hostCsvButton')?.addEventListener('click', () => hostResultsCSV('csv'));
+  $('#hostXlsxButton')?.addEventListener('click', () => hostResultsCSV('xlsx'));
   $('#hostContinueButton')?.addEventListener('click', () => showHostContinue(host));
   $('[data-copy-link]')?.addEventListener('click', () => navigator.clipboard?.writeText(hostJoinLink(host)).then(() => toast('Join link copied.', 'success')));
   $('#hostKeepDetails')?.addEventListener('change', (e) => { host.keepDetails = e.target.checked; });

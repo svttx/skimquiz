@@ -523,10 +523,10 @@ function renderLiveQuestion() {
     <div class="progress-track"><div class="progress-fill" style="width:${((question.index + 1) / question.total) * 100}%"></div></div>
     ${gameUsed(player.rules) ? gameHeadHTML(player.rules, player.ps, player.score) : ''}
     ${livePassageHTML(player)}
-    <h2 class="play-question">${escapeHTML(question.prompt)}</h2>
+    <h2 class="play-question">${richText(question.prompt)}</h2>
     ${question.image && MEDIA_ID.test(String(question.image.id)) ? mediaHTML({ id: `live:${question.image.id}`, alt: question.image.alt }, question.image.relay ? 'Loading image…' : question.image.p2p ? 'Download the quiz pictures to see this image.' : 'This image is shown on the host\u2019s screen.') + (question.image.p2p ? p2pCardHTML(player) : '') : ''}
     ${question.multi ? '<div class="multi-hint" id="multiHint">Select all that apply</div>' : ''}
-    ${question.kind === 'text' ? typedInputHTML('liveTyped') : `<div class="play-options${question.options.length > 6 ? ' dense' : ''}">${question.options.map((option, index) => `<button class="play-option" data-live-option="${index}"${question.multi ? ' aria-pressed="false"' : ''}><span class="option-letter">${String.fromCharCode(65 + index)}</span><span class="play-option-copy">${escapeHTML(option)}</span></button>`).join('')}</div>`}
+    ${question.kind === 'text' ? typedInputHTML('liveTyped') : `<div class="play-options${question.options.length > 6 ? ' dense' : ''}">${question.options.map((option, index) => `<button class="play-option" data-live-option="${index}"${question.multi ? ' aria-pressed="false"' : ''}><span class="option-letter">${String.fromCharCode(65 + index)}</span><span class="play-option-copy">${richText(option)}</span></button>`).join('')}</div>`}
     ${gameSlotsHTML(player.rules)}<div id="liveFeedback"></div><div class="play-bottom"><span class="timer-chip" id="liveTimer">${question.seconds ? `◷ ${question.seconds}s remaining` : '∞ No time limit'}</span><button class="button button-primary" id="liveSubmitButton" disabled>Submit answer</button></div>
   </div>`;
   $$('[data-live-option]').forEach((button) => button.addEventListener('click', () => {
@@ -603,6 +603,7 @@ function renderLiveReveal() {
     return;
   }
   const answer = Array.isArray(reveal.accepted) ? (reveal.accepted.join(' / ') || 'Correct answer') : ((reveal.correctIndexes || [reveal.correctIndex]).map((index) => reveal.options?.[index]).filter(Boolean).join(', ') || 'Correct answer');
+  if (!reveal.kept && typeof mistakesFromReveal === 'function') { reveal.kept = true; mistakesFromReveal(player.title || 'Live quiz', reveal, player.selected); } // "My mistakes"
   const me = gameUsed(player.rules) && player.me?.index === reveal.index ? player.me : null;
   if (me) sqResultSound(Boolean(me.ok), me.streak || 0);
   if (me && afterMode(player.rules) === 'quick') {
@@ -615,7 +616,7 @@ function renderLiveReveal() {
     if (waitMs > 0) state.playerTimer = runQuickBar(() => {}, waitMs);
     return;
   }
-  $('#livePlayerStage').innerHTML = me ? answerReviewHTML(liveReviewView(player, reveal, me, me.score, me.place, me.of, reveal.teams?.length ? `<div class="board-text">${boardTextHTML(reveal.teams, player.team ? `team-${player.team.index}` : null, 6)}</div>` : `<div class="board-text">${boardTextHTML(reveal.scores || [], player.id, 5)}</div>`, null)) : `<div class="play-card result-hero"><div class="result-score">${escapeHTML(answer.slice(0, 1))}</div><h2>Answer revealed</h2><p>The correct answer was <strong>${escapeHTML(answer)}</strong>.</p>${reveal.explanation ? `<p>${escapeHTML(reveal.explanation)}</p>` : ''}${reveal.teams?.length ? `<p><strong>${Number(player.score).toLocaleString()} points</strong> for you</p><div class="board-text">${boardTextHTML(reveal.teams, player.team ? `team-${player.team.index}` : null, 6)}</div>` : `<div class="board-text">${boardTextHTML(reveal.scores || [], player.id, 5)}</div>`}<p id="liveNextNote">Next question is coming up…</p></div>`;
+  $('#livePlayerStage').innerHTML = me ? answerReviewHTML(liveReviewView(player, reveal, me, me.score, me.place, me.of, reveal.teams?.length ? `<div class="board-text">${boardTextHTML(reveal.teams, player.team ? `team-${player.team.index}` : null, 6)}</div>` : `<div class="board-text">${boardTextHTML(reveal.scores || [], player.id, 5)}</div>`, null)) : `<div class="play-card result-hero"><div class="result-score">${escapeHTML(answer.slice(0, 1))}</div><h2>Answer revealed</h2><p>The correct answer was <strong>${richText(answer)}</strong>.</p>${reveal.explanation ? `<p>${richText(reveal.explanation)}</p>` : ''}${reveal.teams?.length ? `<p><strong>${Number(player.score).toLocaleString()} points</strong> for you</p><div class="board-text">${boardTextHTML(reveal.teams, player.team ? `team-${player.team.index}` : null, 6)}</div>` : `<div class="board-text">${boardTextHTML(reveal.scores || [], player.id, 5)}</div>`}<p id="liveNextNote">Next question is coming up…</p></div>`;
   const nextIn = Number(reveal.nextIn) || 0;
   if (nextIn > 0) {
     const note = $('#liveNextNote');

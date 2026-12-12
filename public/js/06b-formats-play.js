@@ -90,7 +90,7 @@ function renderLocalCard() {
     <div class="progress-track"><div class="progress-fill" style="width:${progress}%"></div></div>
     <button class="flash-card${run.flipped ? ' flipped' : ''}" id="flashCard" aria-live="polite" aria-label="${run.flipped ? 'Answer shown' : 'Show the answer'}">
       <span class="flash-side">${run.flipped ? 'BACK' : 'FRONT'}</span>
-      ${run.flipped ? `<span class="flash-text">${escapeHTML(card.back).replace(/\n/g, '<br>')}</span><span class="flash-front-small">${escapeHTML(card.front)}</span>` : `<span class="flash-text">${escapeHTML(card.front)}</span>${mediaHTML(card.image)}`}
+      ${run.flipped ? `<span class="flash-text">${richText(card.back).replace(/\n/g, '<br>')}</span><span class="flash-front-small">${richText(card.front)}</span>` : `<span class="flash-text">${richText(card.front)}</span>${mediaHTML(card.image)}`}
     </button>
     <div class="play-bottom">${run.flipped
       ? '<button class="button" id="cardMiss">Still learning</button><button class="button button-primary" id="cardGot">Got it</button>'

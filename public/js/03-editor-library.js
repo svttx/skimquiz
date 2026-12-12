@@ -29,9 +29,9 @@ function renderPreview() {
     body.innerHTML = quiz.questions.slice(0, 5).map((question, index) => `
       <article class="preview-question">
         <div class="preview-question-top"><span>QUESTION ${String(index + 1).padStart(2, '0')}</span><span>${isText(question) ? 'TYPE ANSWER' : `${question.options.length} OPTIONS`}</span></div>
-        <h3>${escapeHTML(question.prompt)}</h3>
+        <h3>${richText(question.prompt)}</h3>
         ${mediaHTML(question.image)}
-        ${isText(question) ? `<div class="preview-option correct">= ${escapeHTML(question.accepted.join(' / '))}</div>` : question.options.map((option, optionIndex) => `<div class="preview-option ${correctOf(question).includes(optionIndex) ? 'correct' : ''}">${escapeHTML(option)}</div>`).join('')}
+        ${isText(question) ? `<div class="preview-option correct">= ${escapeHTML(question.accepted.join(' / '))}</div>` : question.options.map((option, optionIndex) => `<div class="preview-option ${correctOf(question).includes(optionIndex) ? 'correct' : ''}">${richText(option)}</div>`).join('')}
       </article>`).join('') + (quiz.questions.length > 5 ? `<div class="preview-placeholder"><p>+ ${quiz.questions.length - 5} more questions</p></div>` : '');
     hydrateMedia(body);
     setMessage('#validationStatus', '✓ Valid quiz', 'success');
@@ -73,10 +73,27 @@ async function downloadMarkdown() {
   await exportMarkdown(source, currentFileName());
 }
 
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 async function importMarkdown(file) {
   if (!file) return;
+  if (/\.(xlsx|xls|csv)$/i.test(file.name) || file.type === 'text/csv' || file.type === XLSX_MIME) {
+    try {
+      await ensureSheets();
+      const sheet = await sheetFileToQuiz(file);
+      state.editingId = null;
+      state.editorReturn = null;
+      setView('make');
+      loadEditor(sheet.markdown, `${file.name.replace(/\.[^.]+$/, '')}.md`, true);
+      toast(`Imported ${sheet.count} question${sheet.count === 1 ? '' : 's'}. Check them, then press Save.`, 'success');
+      if (sheet.extra) toast(`A quiz holds up to 200 questions, so the first 200 were imported and ${sheet.extra} more were left out. Split the sheet into two files for the rest.`, 'error');
+      if (sheet.skipped.length) toast(`Skipped ${sheet.skipped.length} row${sheet.skipped.length === 1 ? '' : 's'} with no right answer, fewer than 2 options, or a poll or open question: rows ${sheet.skipped.map((r) => r.row).join(', ')}.`, 'error');
+    } catch (error) {
+      toast(error.message || 'Could not read that file.', 'error');
+    }
+    return;
+  }
   if (!/\.(md|markdown|txt)$/i.test(file.name) && !file.type.includes('text')) {
-    toast('Choose a Markdown or plain-text file.', 'error');
+    toast('Choose an Excel, CSV, Markdown or plain-text file.', 'error');
     return;
   }
   try {
@@ -168,14 +185,14 @@ function formatPreviewHTML(content) {
     return content.slides.slice(0, 5).map((slide, index) => `<article class="preview-question"><div class="preview-question-top"><span>SLIDE ${String(index + 1).padStart(2, '0')}</span><span>${slide.notes ? 'HOST NOTES' : ''}</span></div><h3>${escapeHTML(slide.title)}</h3>${mediaHTML(slide.image)}${slideBodyHTML(slide.blocks)}</article>`).join('') + more(5, content.slides.length, 'slide');
   }
   if (content.type === 'flashcards') {
-    return content.cards.slice(0, 5).map((card, index) => `<article class="preview-question"><div class="preview-question-top"><span>CARD ${String(index + 1).padStart(2, '0')}</span><span>FRONT / BACK</span></div><h3>${escapeHTML(card.front)}</h3>${mediaHTML(card.image)}<div class="preview-option correct">${escapeHTML(card.back).replace(/\n/g, '<br>')}</div></article>`).join('') + more(5, content.cards.length, 'card');
+    return content.cards.slice(0, 5).map((card, index) => `<article class="preview-question"><div class="preview-question-top"><span>CARD ${String(index + 1).padStart(2, '0')}</span><span>FRONT / BACK</span></div><h3>${richText(card.front)}</h3>${mediaHTML(card.image)}<div class="preview-option correct">${richText(card.back).replace(/\n/g, '<br>')}</div></article>`).join('') + more(5, content.cards.length, 'card');
   }
   if (content.type === 'tickets') {
     return content.tickets.slice(0, 5).map((t, index) => `<article class="preview-question"><div class="preview-question-top"><span>TICKET #${index + 1}</span><span>${t.anchors.length} ANCHOR${t.anchors.length === 1 ? '' : 'S'}</span></div><h3>${escapeHTML(t.title)}</h3>${mediaHTML(t.image)}${t.anchors.length ? `<ul class="slide-list">${t.anchors.map((a) => `<li>${escapeHTML(a)}</li>`).join('')}</ul>` : ''}<div class="preview-option correct">${escapeHTML(t.answer.length > 220 ? `${t.answer.slice(0, 220)}…` : t.answer)}</div></article>`).join('') + more(5, content.tickets.length, 'ticket');
   }
   const text = content.passage.join(' ');
   const passage = `<article class="preview-question"><div class="preview-question-top"><span>PASSAGE</span><span>${content.passage.length} PARAGRAPH${content.passage.length === 1 ? '' : 'S'}</span></div><p>${escapeHTML(text.length > 320 ? `${text.slice(0, 320)}…` : text)}</p></article>`;
-  return passage + content.questions.slice(0, 3).map((question, index) => `<article class="preview-question"><div class="preview-question-top"><span>QUESTION ${String(index + 1).padStart(2, '0')}</span><span>${isText(question) ? 'TYPE ANSWER' : `${question.options.length} OPTIONS`}</span></div><h3>${escapeHTML(question.prompt)}</h3>${isText(question) ? `<div class="preview-option correct">= ${escapeHTML(question.accepted.join(' / '))}</div>` : question.options.map((option, optionIndex) => `<div class="preview-option ${correctOf(question).includes(optionIndex) ? 'correct' : ''}">${escapeHTML(option)}</div>`).join('')}</article>`).join('') + more(3, content.questions.length, 'question');
+  return passage + content.questions.slice(0, 3).map((question, index) => `<article class="preview-question"><div class="preview-question-top"><span>QUESTION ${String(index + 1).padStart(2, '0')}</span><span>${isText(question) ? 'TYPE ANSWER' : `${question.options.length} OPTIONS`}</span></div><h3>${richText(question.prompt)}</h3>${isText(question) ? `<div class="preview-option correct">= ${escapeHTML(question.accepted.join(' / '))}</div>` : question.options.map((option, optionIndex) => `<div class="preview-option ${correctOf(question).includes(optionIndex) ? 'correct' : ''}">${richText(option)}</div>`).join('')}</article>`).join('') + more(3, content.questions.length, 'question');
 }
 
 // Bullets and paragraphs of one slide (also used when playing a lesson).
@@ -197,6 +214,8 @@ function syncEditorType(type) {
   if (label[1]) $('#hostButton').textContent = label[1];
   $('#mdToggle').hidden = type !== 'quiz';
   $('#downloadTextButton').hidden = type !== 'quiz';
+  if ($('#downloadSheetButton')) $('#downloadSheetButton').hidden = type !== 'quiz';
+  if ($('#printTestButton')) $('#printTestButton').hidden = type !== 'quiz';
   const noQuizOpts = type === 'lesson' || type === 'flashcards' || type === 'tickets';
   // Settings dialog: lessons, flashcards and tickets have no quiz options, so their tabs and ready setups are hidden.
   $$('#quizSettingsDialog [data-quiz-only]').forEach((node) => { node.hidden = noQuizOpts; });

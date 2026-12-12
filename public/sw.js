@@ -1,7 +1,7 @@
 /*! SkimQuiz | Copyright (C) 2026 svttx (https://github.com/svttx) | AGPL-3.0-only with an attribution term: keep the credit. See LICENSE and NOTICE. */
 'use strict';
 
-const CACHE_NAME = 'skimquiz-shell-v109';
+const CACHE_NAME = 'skimquiz-shell-v114';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -21,6 +21,7 @@ const APP_SHELL = [
   '/js/06b-formats-play.js',
   '/js/06c-study.js',
   '/js/06d-exam.js',
+  '/js/06e-mistakes.js',
   '/exam.css',
   '/js/07-live-host.js',
   '/js/07b-lesson-live.js',
@@ -33,6 +34,8 @@ const APP_SHELL = [
   '/js/10c-sound.js',
   '/js/11-backup.js',
   '/js/12-share.js',
+  '/js/13-sheets.js',
+  '/js/14-print.js',
   '/qr.js',
   '/manifest.webmanifest',
   '/assets/icon.svg',

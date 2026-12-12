@@ -1,5 +1,5 @@
 {
-  "v": 12,
+  "v": 16,
   "lang": "tr",
   "dir": "ltr",
   "t": {
@@ -31,7 +31,6 @@
     "Add to quiz file": "Quiz dosyasına ekle",
     "Added to the quiz file.": "Quiz dosyasına eklendi.",
     "Added to the quiz.": "Quiz'e eklendi.",
-    "ADHD Focus": "DEHB Odak",
     "Advanced": "Gelişmiş",
     "Advanced settings": "Gelişmiş ayarlar",
     "AFTER": "SONRA",
@@ -936,7 +935,6 @@
     "Classroom & Files": "Sınıf ve Dosyalar",
     "Uni Ticket Defense": "Üniversite Konu Savunması",
     "Write-your-answer uni exam mode: offline smart key-point grader, step-order check, Cloze & FSRS.": "Yazılı sınav modu: çevrimdışı anahtar nokta değerlendirici, adım sırası kontrolü, boşluk doldurma ve FSRS.",
-    "ADHD Mastery mode (5 at a time; missed questions return until mastered — works locally, as homework & live)": "DEHB Ustalaşma modu (5’er soru; yanlışlar öğrenilene kadar geri gelir — yerel, ödev ve canlı)",
     "Exam question selection": "Sınav sorusu seçimi",
     "Precise (by answer count)": "Kesin (cevap sayısına göre)",
     "Random from pool": "Havuzdan rastgele",
@@ -978,10 +976,8 @@
     "Uni Ticket Defense (Write & Check)": "Konu Savunması (Yaz ve Kontrol Et)",
     "Fill-in-the-Blanks (Auto Cloze)": "Boşluk Doldurma (Oto Cloze)",
     "Oral Exam Draw (3 min prep)": "Rastgele konu çek (3 dk hazırlık)",
-    "5-ticket ADHD flip sprint": "5 konuluk DEHB sprinti",
     "10-ticket flip sprint": "10 konuluk sprint",
     "Memory scheduler": "Hafıza planlayıcı",
-    "Simple ADHD re-queue (+2 / +5)": "Basit DEHB tekrarı (+2 / +5)",
     "FSRS Spaced Repetition (Exam-date aware)": "FSRS Aralıklı Tekrar (Sınav tarihine göre)",
     "Exam in (days, 0 = today)": "Sınava kalan (gün, 0 = bugün)",
     "Check my answer": "Cevabımı kontrol et",
@@ -1032,7 +1028,6 @@
     "Homework and leaderboard details deleted.": "Ödev ve liderlik tablosu silindi.",
     "Live session stopped and details deleted.": "Canlı oturum durduruldu ve detaylar silindi.",
     "Live session closed and details deleted.": "Canlı oturum kapatıldı ve detaylar silindi.",
-    "ADHD Quiz": "DEHB Testi",
     "Draft": "Taslak",
     "Write & Check": "Yaz ve Kontrol Et",
     "Random": "Rastgele",
@@ -1061,15 +1056,17 @@
     "Your best:": "En iyi puanınız:",
     "pts": "puan",
     "left early": "erken çıkıldı",
-    "best": "en iyi"
+    "best": "en iyi",
+    "Calm Focus": "Sakin Odak",
+    "Mastery Quiz": "Ustalık Testi",
+    "5-ticket flip sprint": "5 konuluk sprint",
+    "Simple re-queue (+2 / +5)": "Basit tekrar (+2 / +5)"
   },
   "p": {
     "+{0} for each correct answer in a row after the first. Tops out at +{1} ({2} in a row). A wrong answer resets it.": "İlkinden sonra art arda her doğru cevap için +{0}. En fazla +{1} ({2} art arda). Yanlış cevap seriyi sıfırlar.",
     "A live room can stay open for {0} days at most. Pick an earlier date.": "Canlı oda en fazla {0} gün açık kalabilir. Daha erken bir tarih seç.",
     "A quiz can contain up to {0} questions.": "Bir quiz en fazla {0} soru içerebilir.",
     "Accuracy: {0} of {1} correct · {2}%": "Doğruluk: {1} sorudan {0} doğru · %{2}",
-    "ADHD Mastery Drill ({0} at a time)": "DEHB Ustalık Çalışması (bir seferde {0})",
-    "ADHD MASTERY DRILL · {0} AT A TIME": "DEHB USTALIK ÇALIŞMASI · BİR SEFERDE {0}",
     "All {0} questions answered. Answers are shown now.": "{0} sorunun hepsi cevaplandı. Cevaplar şimdi gösteriliyor.",
     "All {0} questions mastered!": "{0} sorunun hepsi öğrenildi!",
     "All {0} tickets": "{0} biletin hepsi",
@@ -1129,7 +1126,6 @@
     "Soft Lo-fi: warm mellow chords for late-night studying (~{0} KB synth).": "Yumuşak lo-fi: gece çalışmaları için sıcak, yumuşak akorlar (~{0} KB synth).",
     "SPRINT {0}/{1} MASTERED": "SPRINT {0}/{1} ÖĞRENİLDİ",
     "SPRINT {0}/{1} · TICKET #{2}": "SPRINT {0}/{1} · BİLET NO. {2}",
-    "Start ADHD Mastery Drill ({0} at a time)": "DEHB Ustalık Çalışmasını başlat (bir seferde {0})",
     "Streak {0}": "Seri {0}",
     "Student-paced rooms, homework and solo play: Review waits for the player's Next. Host-paced room: Review keeps your break setting (or your Next button), Quick moves on after {0} seconds.": "Kendi hızında odalar, ödevler ve bireysel oyun: İnceleme oyuncunun İleri'sini bekler. Sunucu hızındaki oda: İnceleme ara ayarını (veya İleri düğmeni) korur, Hızlı {0} saniye sonra geçer.",
     "Student-paced: each player moves at their own speed · Power-ups: streak bonus +{0}, boost, shield, speed lock": "Kendi hızında: her oyuncu kendi hızında ilerler · Güçlendiriciler: seri bonusu +{0}, güçlendirme, kalkan, hız kilidi",
@@ -1146,7 +1142,6 @@
     "This leaderboard is gone. Leaderboards are kept for {0} days, and only once a quiz has players.": "Bu sıralama artık yok. Sıralamalar {0} gün ve yalnızca quiz'in oyuncusu olduysa saklanır.",
     "This quiz is larger than {0} KB. Please split it into smaller files.": "Bu quiz {0} KB'tan büyük. Lütfen daha küçük dosyalara böl.",
     "Two options per question, {0} seconds each.": "Soru başına iki seçenek, her biri {0} saniye.",
-    "Uni ticket memorizer: {0}-card ADHD sprints, hints & smart re-queue.": "Üniversite bileti ezberleyici: {0} kartlık DEHB sprintleri, ipuçları ve akıllı tekrar sırası.",
     "We'll bring this back in {0} cards.": "Bunu {0} kart sonra geri getireceğiz.",
     "will show on this screen only: this browser cannot offer direct downloads, and the quiz is over {0} KB.": "yalnızca bu ekranda gösterilecek: bu tarayıcı doğrudan indirme sunamıyor ve quiz {0} KB'tan büyük.",
     "Your points: {0}": "Puanın: {0}",
@@ -1187,7 +1182,6 @@
     "{0} tickets left to master. Missed tickets automatically return {1} cards later; shaky ones return {2} cards later.": "Öğrenilecek {0} bilet kaldı. Kaçırılan biletler otomatik olarak {1} kart sonra, kararsız olanlar {2} kart sonra döner.",
     "{0}-bit Chiptune": "{0}-bit Chiptune",
     "{0}-bit Chiptune: retro arcade beeps and arpeggios (~{1} KB synth).": "{0}-bit Chiptune: retro arcade bipleri ve arpejler (~{1} KB synth).",
-    "{0}-ticket ADHD sprint": "{0} biletlik DEHB sprinti",
     "{0}-ticket sprint": "{0} biletlik sprint",
     "{0}/{1} finished": "{0}/{1} bitirdi",
     "{0}/{1} mastered": "{0}/{1} öğrenildi",
@@ -1221,6 +1215,9 @@
     "Quit this homework? Your {0} points so far will go on the class leaderboard marked \"(left)\", and you cannot play it again.": "Ödevden çıkılsın mı? {0} puanınız \"(left)\" işaretiyle sınıf sıralamasına gidecek ve tekrar oynayamayacaksınız.",
     "This run: {0} points": "Bu deneme: {0} puan",
     "Best: {0} points · {1} runs saved on this device": "En iyi: {0} puan · bu cihazda {1} deneme kayıtlı",
-    "Best: {0} points · {1} run saved on this device": "En iyi: {0} puan · bu cihazda {1} deneme kayıtlı"
+    "Best: {0} points · {1} run saved on this device": "En iyi: {0} puan · bu cihazda {1} deneme kayıtlı",
+    "Mastery Drill ({0} at a time)": "Ustalık Çalışması (bir seferde {0})",
+    "MASTERY DRILL · {0} AT A TIME": "USTALIK ÇALIŞMASI · BİR SEFERDE {0}",
+    "Uni ticket memorizer: {0}-card sprints, hints & smart re-queue.": "Üniversite bileti ezberleyici: {0} kartlık sprintler, ipuçları ve akıllı tekrar sırası."
   }
 }

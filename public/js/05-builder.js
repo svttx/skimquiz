@@ -133,21 +133,22 @@ function syncExamPoolUI() {
 }
 // The teacher's own starting settings ("Use for my new quizzes" in Quiz settings), kept in this browser.
 const QUIZ_DEFAULTS_KEY = 'skimquiz-quiz-defaults';
-const QUIZ_DEFAULT_FIELDS = ['seconds', 'shuffle', 'shuffleOptions', 'countdown', 'pause', 'animation', 'design', 'examMinutes', 'revealEnd', 'adhdMode', 'redemption'];
+const QUIZ_DEFAULT_FIELDS = ['seconds', 'shuffle', 'shuffleOptions', 'countdown', 'pause', 'animation', 'design', 'examMinutes', 'revealEnd', 'masteryMode', 'redemption'];
 function savedQuizDefaults() {
   const saved = hwGet(QUIZ_DEFAULTS_KEY, null);
   if (!saved || typeof saved !== 'object') return {};
   const out = {};
   for (const key of QUIZ_DEFAULT_FIELDS) if (key in saved && ['number', 'boolean', 'string'].includes(typeof saved[key])) out[key] = saved[key];
+  if (typeof saved.adhdMode === 'boolean' && !('masteryMode' in out)) out.masteryMode = saved.adhdMode; // saved before the rename
   if (saved.game && typeof saved.game === 'object' && typeof parseGame === 'function') { try { out.game = parseGame(saved.game.meta || {}); } catch { /* ignore a broken rule */ } }
   return out;
 }
-const blankModel = () => ({ title: '', description: '', seconds: 20, shuffle: false, shuffleOptions: false, countdown: 0, pause: 0, animation: '', design: '', examMinutes: 0, examPool: 'precise', examMix: [...EXAM_DEFAULT_MIX], exam: parseExamConfig({}), pick: 0, revealEnd: false, adhdMode: false, redemption: false, ...savedQuizDefaults(), questions: [newQuestion()] });
+const blankModel = () => ({ title: '', description: '', seconds: 20, shuffle: false, shuffleOptions: false, countdown: 0, pause: 0, animation: '', design: '', examMinutes: 0, examPool: 'precise', examMix: [...EXAM_DEFAULT_MIX], exam: parseExamConfig({}), pick: 0, revealEnd: false, masteryMode: false, redemption: false, ...savedQuizDefaults(), questions: [newQuestion()] });
 const modelFromQuiz = (quiz, draft = false) => {
   const un = (text) => (draft && text === '___' ? '' : text);
   return {
     title: draft && (quiz.title === 'Untitled draft' || quiz.title === 'Untitled quiz') ? '' : quiz.title, description: quiz.description, seconds: quiz.secondsPerQuestion, shuffle: Boolean(quiz.shuffleQuestions), shuffleOptions: Boolean(quiz.shuffleOptions),
-    countdown: quiz.countdownSeconds || 0, pause: quiz.breakSeconds || 0, animation: quiz.animation || '', design: quiz.design || '', examMinutes: quiz.examMinutes || 0, examPool: examPoolMode(quiz.examPool), examMix: parseExamMix(quiz.examMix), exam: parseExamConfig(quiz.exam || {}), pick: quiz.pickQuestions || 0, revealEnd: Boolean(quiz.revealEnd), adhdMode: Boolean(quiz.adhdMode), redemption: Boolean(quiz.redemption), game: quiz.game,
+    countdown: quiz.countdownSeconds || 0, pause: quiz.breakSeconds || 0, animation: quiz.animation || '', design: quiz.design || '', examMinutes: quiz.examMinutes || 0, examPool: examPoolMode(quiz.examPool), examMix: parseExamMix(quiz.examMix), exam: parseExamConfig(quiz.exam || {}), pick: quiz.pickQuestions || 0, revealEnd: Boolean(quiz.revealEnd), masteryMode: Boolean(quiz.masteryMode), redemption: Boolean(quiz.redemption), game: quiz.game,
     questions: quiz.questions.map((q) => ({ kind: isText(q) ? 'text' : undefined, accepted: (q.accepted || []).filter((text) => !(draft && text === '___')), prompt: un(q.prompt), options: isText(q) ? ['', '', '', ''] : q.options.map(un), correct: isText(q) ? [0] : [...correctOf(q)], explanation: q.explanation, topic: q.topic || '', image: q.image ? { id: q.image.id, alt: q.image.alt } : null })),
   };
 };
@@ -187,7 +188,7 @@ function renderBuilder() {
   if ($('#bShuffleQ')) $('#bShuffleQ').checked = Boolean(b.shuffle);
   if ($('#bPick')) { $('#bPick').value = b.pick ? String(b.pick) : ''; syncPickNote(); }
   if ($('#bRevealEnd')) $('#bRevealEnd').checked = Boolean(b.revealEnd);
-  if ($('#bAdhdMode')) $('#bAdhdMode').checked = Boolean(b.adhdMode);
+  if ($('#bMasteryMode')) $('#bMasteryMode').checked = Boolean(b.masteryMode);
   if ($('#bRedemption')) $('#bRedemption').checked = Boolean(b.redemption);
   if ($('#bShuffleO')) $('#bShuffleO').checked = Boolean(b.shuffleOptions);
   state.bqCur = Math.max(0, Math.min(b.questions.length - 1, Number(state.bqCur) || 0));
@@ -544,4 +545,67 @@ async function pickMake(kind) {
   else if (kind === 'text') { loadEditor('', 'untitled-quiz.md', false); $('#markdownInput').focus(); }
   else if (kind === 'example') loadEditor(EXAMPLE_MARKDOWN, 'quick-science-check.md', true);
   else if (kind === 'tf') loadEditor(TF_MARKDOWN, 'true-or-false.md', true);
+}
+
+/* ---------- Question bank ----------
+   Every question in this browser's other saved quizzes, searchable by words, topic or quiz name; ticked ones are copied into the quiz
+   being built (pictures included: they live in the shared picture store). Read from IndexedDB when opened; nothing is sent anywhere. */
+async function questionBankItems() {
+  const out = [];
+  for (const meta of state.quizzes) {
+    if (meta.type !== 'quiz' || meta.id === state.editingId) continue;
+    let quiz;
+    try { const record = await getQuizRecord(meta.id); quiz = parseMarkdownQuiz(record.raw); } catch { continue; }
+    quiz.questions.forEach((q) => out.push({ q, from: quiz.title, hay: `${q.prompt} ${q.topic || ''} ${quiz.title} ${isText(q) ? (q.accepted || []).join(' ') : q.options.join(' ')}`.toLowerCase() }));
+  }
+  return out;
+}
+async function openQuestionBank() {
+  if (state.mode !== 'build' || !state.builder) return;
+  $('#bankDialog')?.remove();
+  const box = document.createElement('div');
+  box.id = 'bankDialog';
+  box.className = 'print-dialog';
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-modal', 'true');
+  box.setAttribute('aria-labelledby', 'bankTitle');
+  box.innerHTML = `<div class="panel bank-card"><h2 id="bankTitle">Add questions from my other quizzes</h2>
+    <input type="search" id="bankSearch" placeholder="Search words, topics or quiz names" aria-label="Search questions" style="width:100%">
+    <p class="muted small" id="bankCount">Loading your quizzes…</p><ul class="bank-list" id="bankList"></ul>
+    <div class="actions"><button class="button button-primary" type="button" id="bankAdd" disabled>Add questions</button><button class="button" type="button" id="bankClose">Cancel</button></div></div>`;
+  document.body.append(box);
+  const close = () => box.remove();
+  $('#bankClose', box).addEventListener('click', close);
+  box.addEventListener('click', (event) => { if (event.target === box) close(); });
+  box.addEventListener('keydown', (event) => { if (event.key === 'Escape') close(); });
+  const items = await questionBankItems();
+  if (!box.isConnected) return;
+  const picked = new Set();
+  const room = () => 200 - state.builder.questions.filter((q) => oneLine(q.prompt) || q.image).length;
+  const sync = () => { const b = $('#bankAdd', box); b.disabled = !picked.size; b.textContent = picked.size ? `Add ${picked.size} question${picked.size === 1 ? '' : 's'}` : 'Add questions'; };
+  const render = () => {
+    const words = ($('#bankSearch', box).value || '').toLowerCase().split(/\s+/).filter(Boolean);
+    const shown = items.map((item, i) => ({ item, i })).filter(({ item }) => words.every((w) => item.hay.includes(w)));
+    $('#bankCount', box).textContent = items.length ? `${shown.length} of ${items.length} questions${shown.length > 150 ? ' (first 150 shown; search to narrow down)' : ''}` : 'No questions in your other saved quizzes yet.';
+    $('#bankList', box).innerHTML = shown.slice(0, 150).map(({ item, i }) => `<li><label><input type="checkbox" data-bank="${i}"${picked.has(i) ? ' checked' : ''}><span><strong translate="no">${richText(item.q.prompt)}</strong><span class="muted small"><span translate="no">${escapeHTML(item.from)}</span>${item.q.topic ? ` · ${escapeHTML(item.q.topic)}` : ''} · ${isText(item.q) ? 'typed answer' : `${item.q.options.length} options`}</span></span></label></li>`).join('');
+  };
+  $('#bankSearch', box).addEventListener('input', render);
+  $('#bankList', box).addEventListener('change', (event) => { const i = Number(event.target.dataset.bank); if (event.target.checked) picked.add(i); else picked.delete(i); sync(); });
+  $('#bankAdd', box).addEventListener('click', () => {
+    if (picked.size > room()) { toast(`A quiz holds up to 200 questions. You can add ${Math.max(0, room())} more.`, 'error'); return; }
+    const b = state.builder;
+    b.questions = b.questions.filter((q) => oneLine(q.prompt) || q.image || (q.kind === 'text' ? (q.accepted || []).length : q.options.some((o) => oneLine(o)))); // drop the empty starter question
+    for (const i of [...picked].sort((x, y) => x - y)) {
+      const q = items[i].q;
+      b.questions.push({ kind: isText(q) ? 'text' : undefined, accepted: [...(q.accepted || [])], prompt: q.prompt, options: isText(q) ? ['', '', '', ''] : [...q.options], correct: isText(q) ? [0] : [...correctOf(q)], explanation: q.explanation || '', topic: q.topic || '', image: q.image ? { id: q.image.id, alt: q.image.alt } : null });
+    }
+    if (!b.questions.length) b.questions.push(newQuestion());
+    state.bqCur = b.questions.length - 1;
+    state.dirty = true;
+    renderBuilder();
+    close();
+    toast(`Added ${picked.size} question${picked.size === 1 ? '' : 's'}. Press Save to keep them.`, 'success');
+  });
+  render();
+  $('#bankSearch', box).focus();
 }

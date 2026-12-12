@@ -425,9 +425,13 @@ function galleryItemHTML(item) {
 const galleryFilterCount = () => gallery.subjects.length + ['level', 'type', 'len', 'lang'].filter((key) => gallery[key]).length + (gallery.open ? 1 : 0);
 const galleryHasFilters = () => Boolean(gallery.q) || galleryFilterCount() > 0;
 
+const GALLERY_SHOWN = 240;
+const galleryMoreHTML = () => (gallery.cursor && gallery.items.length < GALLERY_SHOWN
+  ? '<div class="actions gallery-more" style="justify-content:center;margin-top:16px"><button class="button" type="button" id="galleryMore">Show more</button></div>'
+  : gallery.cursor ? `<p class="muted gallery-more gallery-cap">Showing the first ${GALLERY_SHOWN} quizzes. Search or use Filters to find others.</p>` : '');
 function galleryListHTML() {
   if (!gallery.items.length) return `<p class="muted gallery-empty">${galleryHasFilters() ? 'No quizzes match these filters.' : 'Nothing in the gallery yet. Share a quiz from your library to add one.'}</p>`;
-  return `<div class="gallery-grid">${gallery.items.map(galleryItemHTML).join('')}</div>` + (gallery.cursor ? '<div class="actions" style="justify-content:center;margin-top:16px"><button class="button" type="button" id="galleryMore">Show more</button></div>' : '');
+  return `<div class="gallery-grid">${gallery.items.map(galleryItemHTML).join('')}</div>${galleryMoreHTML()}`;
 }
 
 async function loadGallery(more) {
@@ -444,13 +448,21 @@ async function loadGallery(more) {
     const reply = await response.json().catch(() => ({}));
     if (token !== gallery.token) return;
     if (!response.ok) throw new Error(reply.error || 'The gallery could not be loaded.');
-    const items = Array.isArray(reply.items) ? reply.items : [];
-    gallery.items = more ? [...gallery.items, ...items] : items;
+    const items = (Array.isArray(reply.items) ? reply.items : []).filter((item) => !more || !gallery.items.some((old) => old.id === item.id));
     gallery.cursor = reply.cursor || null;
-    list.innerHTML = galleryListHTML();
+    // "Show more" adds only the new cards (the ones on screen are not drawn again) and stops at GALLERY_SHOWN cards, so a big
+    // gallery never makes this page heavy; past that, search and filters are the way to find a quiz.
+    if (more && $('.gallery-grid', list)) {
+      const add = items.slice(0, Math.max(0, GALLERY_SHOWN - gallery.items.length));
+      gallery.items = [...gallery.items, ...add];
+      $('.gallery-grid', list).insertAdjacentHTML('beforeend', add.map(galleryItemHTML).join(''));
+      $('.gallery-more', list)?.remove();
+      list.insertAdjacentHTML('beforeend', galleryMoreHTML());
+    } else {
+      gallery.items = items.slice(0, GALLERY_SHOWN);
+      list.innerHTML = galleryListHTML();
+    }
     $('#galleryMore')?.addEventListener('click', (event) => { event.target.disabled = true; loadGallery(true); });
-    list.querySelectorAll('[data-gallery-subject]').forEach((tag) => tag.addEventListener('click', () => { gallery.subjects = [tag.dataset.gallerySubject]; syncGalleryFilters(); loadGallery(false); }));
-    list.querySelectorAll('[data-gallery-report]').forEach((button) => button.addEventListener('click', () => reportGalleryItem(button)));
   } catch (error) {
     if (token === gallery.token) list.innerHTML = `<p class="share-error">${escapeHTML(error.message === 'Failed to fetch' ? 'Could not reach the server. The gallery needs an internet connection.' : error.message)}</p>`;
   }
@@ -563,6 +575,13 @@ function renderGallery() {
   $('#gallerySort').addEventListener('change', (event) => { gallery.sort = event.target.value; loadGallery(false); });
   $('#galleryShow').addEventListener('click', () => { setGalleryPanel(false); $('#galleryFilterBtn').focus(); });
   $('#galleryPanelClose').addEventListener('click', () => { setGalleryPanel(false); $('#galleryFilterBtn').focus(); });
+  // One listener for every card, including cards added later by "Show more".
+  $('#galleryList').addEventListener('click', (event) => {
+    const tag = event.target.closest('[data-gallery-subject]');
+    if (tag) { gallery.subjects = [tag.dataset.gallerySubject]; syncGalleryFilters(); loadGallery(false); return; }
+    const report = event.target.closest('[data-gallery-report]');
+    if (report && !report.disabled) reportGalleryItem(report);
+  });
   const panel = $('#galleryPanel');
   panel.addEventListener('keydown', (event) => { if (event.key === 'Escape') { setGalleryPanel(false); $('#galleryFilterBtn').focus(); } });
   panel.addEventListener('change', (event) => {

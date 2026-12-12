@@ -54,6 +54,18 @@ const state = {
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const escapeHTML = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+// Light maths and chemistry formatting for question text, options and explanations (the text is escaped first, so nothing else can
+// become markup): x^2, x^{n+1}, 10^-3, H_2O, a_{n}, -> → , <= ≤ , >= ≥ , != ≠ , +- ± , sqrt(…) √(…). Typed answers ignore these
+// marks when checking (normText), so a student who types H2O or H₂O is right either way.
+const RICH_HINT = /[_^]|-&gt;|&lt;=|&gt;=|!=|\+-|sqrt\(/;
+function richText(value) {
+  let s = escapeHTML(value);
+  if (!RICH_HINT.test(s)) return s;
+  s = s.replace(/\^\{([^{}<>]{1,24})\}/g, '<sup>$1</sup>').replace(/_\{([^{}<>]{1,24})\}/g, '<sub>$1</sub>');
+  s = s.replace(/([A-Za-z0-9)\]])\^(-?\d{1,4}|[A-Za-z])(?![A-Za-z0-9])/g, '$1<sup>$2</sup>');
+  s = s.replace(/([A-Za-z)\]])_(\d{1,3})(?!\d)/g, '$1<sub>$2</sub>');
+  return s.replace(/-&gt;/g, '→').replace(/&lt;=/g, '≤').replace(/&gt;=/g, '≥').replace(/!=/g, '≠').replace(/\+-/g, '±').replace(/\bsqrt\(/g, '√(');
+}
 const cleanText = (value) => String(value ?? '').replace(/\*\*(.*?)\*\*/g, '$1').replace(/\*(.*?)\*/g, '$1').replace(/`(.*?)`/g, '$1').replace(/\[(.*?)\]\(.*?\)/g, '$1').trim();
 const makeId = () => {
   if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
@@ -160,6 +172,12 @@ function downloadCSV(filename, rows) {
   a.click();
   a.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+// Excel (.xlsx, js/13-sheets.js, loaded when needed) or CSV. filename ends in .csv; the Excel copy swaps the extension.
+async function downloadTable(filename, rows, format = 'xlsx') {
+  if (format !== 'xlsx') { downloadCSV(filename, rows); return; }
+  try { await ensureSheets(); downloadXLSX(filename.replace(/\.csv$/i, '.xlsx'), rows); }
+  catch (error) { toast(`Could not make the Excel file (${error.message}). Downloading CSV instead.`, 'error'); downloadCSV(filename, rows); }
 }
 const P2P_BIG_NOTICE = 20 * 1024 * 1024;
 const trimSdp = (sdp) => { let seen = 0; return String(sdp).split('\r\n').filter((line) => !line.startsWith('a=candidate') || (seen += 1) <= 8).join('\r\n'); };
@@ -328,9 +346,9 @@ const ensureEditor = async () => {
 };
 const ensurePlay = async () => {
   await ensureParse();
-  await loadScripts(['/js/06-local-play.js', '/js/06b-formats-play.js', '/js/06c-study.js', '/js/06d-exam.js']);
+  await loadScripts(['/js/06-local-play.js', '/js/06b-formats-play.js', '/js/06c-study.js', '/js/06d-exam.js', '/js/06e-mistakes.js']);
 };
-const ensurePlayer = () => { loadIceServers(); return loadScripts(['/js/01b-media.js', '/js/02c-game.js', '/js/07b-lesson-live.js', '/js/07c-modes.js', '/js/08-live-player.js']); };
+const ensurePlayer = () => { loadIceServers(); return loadScripts(['/js/01b-media.js', '/js/02c-game.js', '/js/07b-lesson-live.js', '/js/07c-modes.js', '/js/08-live-player.js', '/js/06e-mistakes.js']); };
 const ensureHost = async () => {
   loadIceServers();
   await ensureEditor();
@@ -344,6 +362,18 @@ const ensureHomework = async () => {
 };
 const ensureShare = async () => { await ensureParse(); await loadScripts(['/js/12-share.js']); };
 const ensureBackup = () => loadScripts(['/js/11-backup.js']);
+const ensureSheets = () => loadScripts(['/js/13-sheets.js']);
+const ensurePrint = async () => { await ensureParse(); await loadScripts(['/js/14-print.js']); };
+// Homework hand-ins waiting for a connection (js/08b-homework.js hwFlushOutbox): tried when the page opens, when the browser is back
+// online and every 30 seconds while something waits. The homework script is only loaded when there is something to send.
+function hwOutboxWaiting() { try { return (JSON.parse(localStorage.getItem('skimquiz-hw-outbox') || '[]') || []).length > 0; } catch { return false; } }
+function flushHomeworkOutbox() {
+  if (!hwOutboxWaiting() || navigator.onLine === false) return;
+  ensureHomework().then(() => (typeof hwFlushOutbox === 'function' ? hwFlushOutbox() : null)).catch(() => {});
+}
+window.addEventListener('online', flushHomeworkOutbox);
+window.setInterval(flushHomeworkOutbox, 30000);
+window.setTimeout(flushHomeworkOutbox, 3000);
 
 /* ---------- Optional sound effects (Off by default; js/10c-sound.js is fetched only when turned on) ---------- */
 const SOUND_KEY = 'skimquiz-sound';
@@ -375,14 +405,17 @@ const sqResultSound = (ok, streak = 0) => sqSound(ok ? (streak >= 3 ? 'streak' :
 // spaces around = + * / ^ < > are ignored. Same function in public/js/01-core.js, src/worker.js and lan-hub.mjs.
 const TYPED_LOOKALIKE = { a: 'а', c: 'с', e: 'е', o: 'о', p: 'р', x: 'х', y: 'у', k: 'к', m: 'м', h: 'н', t: 'т', b: 'в', i: 'и', 'ә': 'а', 'ғ': 'г', 'қ': 'к', 'ң': 'н', 'ө': 'о', 'ұ': 'у', 'ү': 'у', 'һ': 'х', 'і': 'и', 'ё': 'е' };
 function normText(value) {
-  let s = String(value == null ? '' : value).normalize('NFKD').toLowerCase();
+  // ≠ (and !=) is kept apart first: NFKD would split it into = and a slash mark that is then dropped, making x ≠ y equal x = y.
+  let s = String(value == null ? '' : value).replace(/!=|\u2260/g, '\u0002').normalize('NFKD').toLowerCase();
   s = s.replace(/[̀-̅̇-ͯـً-ْ]/g, '').normalize('NFC'); // accents and Arabic vowel marks; й keeps its breve
   s = s.replace(/(\d)[,.](\d)/g, '$1\u0001$2'); // a decimal comma or point is the same
+  // Formula marks are invisible: H_2O, H_{2}O, H₂O and H2O match, so do x^2, x² and x2; ->, <=, >= match →, ≤, ≥.
+  s = s.replace(/[_^]\{([^{}]{0,20})\}/g, '$1').replace(/_(?=[\da-z+-])/g, '').replace(/\^/g, '').replace(/->/g, '→').replace(/<=/g, '≤').replace(/>=/g, '≥');
   s = s.replace(/["'`´‘’“”«»„‚(){}[\]!?¡¿;:…,.]/g, ' ').replace(/\u0001/g, '.');
   s = s.replace(/[‐‑‒–—―−]/g, '-').replace(/-(?!\d)/g, ' '); // a dash between words is a space; a minus before a number stays
-  s = s.replace(/\s*([=+*/^<>×÷])\s*/g, '$1');
+  s = s.replace(/\s*([=+*/^<>×÷→≤≥\u0002])\s*/g, '$1');
   s = Array.from(s, (ch) => TYPED_LOOKALIKE[ch] || ch).join('');
-  return s.replace(/\s+/g, ' ').trim().slice(0, 160);
+  return s.replace(/\u0002/g, '≠').replace(/\s+/g, ' ').trim().slice(0, 160);
 }
 const choiceList = (choice) => (Array.isArray(choice) ? choice : Number.isInteger(choice) ? [choice] : []);
 
@@ -500,7 +533,7 @@ function detectQuestionStyle(body) {
 }
 
 function peekCardMeta(raw) {
-  const meta = { rawType: '', rawSeconds: -1, adhdMode: false, examMinutes: 0, pickQuestions: 0, studyMode: '', scheduler: '', questionStyle: '' };
+  const meta = { rawType: '', rawSeconds: -1, masteryMode: false, examMinutes: 0, pickQuestions: 0, studyMode: '', scheduler: '', questionStyle: '' };
   if (typeof raw !== 'string') return meta;
   let body = raw;
   if (raw.startsWith('---')) {
@@ -520,8 +553,8 @@ function peekCardMeta(raw) {
         } else if (key === 'seconds_per_question' || key === 'seconds') {
           const s = parseInt(val, 10);
           if (Number.isFinite(s) && s >= 0) meta.rawSeconds = s;
-        } else if (key === 'adhd_mode') {
-          meta.adhdMode = /^(true|yes|on|1)$/i.test(val);
+        } else if (key === 'mastery_mode' || key === 'adhd_mode') {
+          meta.masteryMode = /^(true|yes|on|1)$/i.test(val);
         } else if (key === 'exam_minutes') {
           const m = parseInt(val, 10);
           if (Number.isFinite(m) && m > 0) meta.examMinutes = m;
@@ -549,7 +582,7 @@ function cardKindInfo(record, tone) {
   if (type === 'flashcards') return { label: CONTENT_TYPES.flashcards.label, icon: TYPE_ICONS.flashcards, tag: 'flashcards cards' };
   if (type === 'lesson') return { label: CONTENT_TYPES.lesson.label, icon: TYPE_ICONS.lesson, tag: 'lesson slides' };
   if (type === 'passage') return { label: CONTENT_TYPES.passage.label, icon: TYPE_ICONS.passage, tag: 'passage reading' };
-  if (record.adhdMode) return { label: 'ADHD Quiz', icon: 'bolt', tag: 'quiz adhd mastery' };
+  if (record.masteryMode) return { label: 'Mastery Quiz', icon: 'bolt', tag: 'quiz mastery practise' };
   if (record.questionStyle === 'True / False') return { label: 'True / False', icon: 'scale', tag: 'quiz true false tf' };
   if (record.questionStyle === 'Multi-answer') return { label: 'Multi-answer', icon: 'check', tag: 'quiz multi answer multiple' };
   if (record.questionStyle === 'Typed') return { label: 'Typed quiz', icon: 'pencil', tag: 'quiz typed written text' };
@@ -562,7 +595,7 @@ function cardDetailChips(record) {
   const type = recordType(record);
   const chips = [];
   if (type === 'quiz') {
-    if (record.adhdMode && record.questionStyle) chips.push(record.questionStyle);
+    if (record.masteryMode && record.questionStyle) chips.push(record.questionStyle);
     if (record.examMinutes > 0) chips.push(`${record.examMinutes} min`);
     else if (record.secondsPerQuestion > 0) chips.push(`${record.secondsPerQuestion}s`);
     else if (!record.draft) chips.push('No timer');
@@ -603,6 +636,17 @@ function renderQuizCard(record) {
   </article>`;
 }
 
+// Dashboard card for "My mistakes" (js/06e-mistakes.js); read straight from storage so the dashboard needs no extra script.
+function syncMistakesCard() {
+  const card = $('#mistakesCard');
+  if (!card) return;
+  let count = 0;
+  try { count = (JSON.parse(localStorage.getItem('skimquiz-mistakes') || '[]') || []).length; } catch { /* none */ }
+  card.hidden = !count;
+  if (count) card.innerHTML = `<div><strong>My mistakes</strong><p>${count} question${count === 1 ? '' : 's'} you got wrong, saved on this device to practise again.</p></div><button class="button button-primary" type="button" id="mistakesOpen">Practise</button>`;
+  $('#mistakesOpen')?.addEventListener('click', () => setView('mistakes'));
+}
+
 function renderDashboard() {
   $('#libraryCount').textContent = String(state.quizzes.length);
   const latest = state.quizzes.slice(0, 3);
@@ -619,7 +663,7 @@ function renderLibrary() {
     if (!query) return true;
     const kind = cardKindInfo(record, 0);
     const dateStr = record.updatedAt ? DATE_TIME_FMT.format(new Date(record.updatedAt)) : '';
-    const hay = `${record.title} ${record.description} ${kind.label} ${kind.tag} ${record.questionStyle || ''} ${record.adhdMode ? 'adhd' : ''} ${record.draft ? 'draft' : ''} ${record.scheduler || ''} ${dateStr}`.toLowerCase();
+    const hay = `${record.title} ${record.description} ${kind.label} ${kind.tag} ${record.questionStyle || ''} ${record.masteryMode ? 'mastery' : ''} ${record.draft ? 'draft' : ''} ${record.scheduler || ''} ${dateStr}`.toLowerCase();
     return hay.includes(query);
   });
   $('#libraryQuizzes').innerHTML = records.map(renderQuizCard).join('');
@@ -637,6 +681,7 @@ function updateStorageCount() {
 }
 
 // Keep only card metadata in state.quizzes so large .md texts are not pinned in RAM; full .raw is fetched on demand via getQuizRecord.
+const libraryMeta = (v) => ({ id: v.id, title: v.title, description: v.description || '', type: v.type, questionCount: v.questionCount || 0, secondsPerQuestion: v.secondsPerQuestion ?? 0, updatedAt: v.updatedAt || 0, draft: Boolean(v.draft), ...peekCardMeta(v.raw) });
 async function refreshLibrary() {
   if (!state.db) return;
   const items = [];
@@ -645,22 +690,29 @@ async function refreshLibrary() {
     request.onsuccess = () => {
       const cursor = request.result;
       if (!cursor) return;
-      const v = cursor.value;
-      items.push({ id: v.id, title: v.title, description: v.description || '', type: v.type, questionCount: v.questionCount || 0, secondsPerQuestion: v.secondsPerQuestion ?? 0, updatedAt: v.updatedAt || 0, draft: Boolean(v.draft), ...peekCardMeta(v.raw) });
+      items.push(libraryMeta(cursor.value));
       cursor.continue();
     };
     return request;
   });
   items.sort((a, b) => b.updatedAt - a.updatedAt);
   state.quizzes = items;
+  state.libraryReady = true;
   renderLibrary();
   renderDashboard();
   updateStorageCount();
 }
 
+// Saving one quiz updates its card in place instead of reading the whole library back (that grew slower with every quiz).
 async function saveQuizRecord(record) {
   await dbTransaction('readwrite', (store) => store.put(record));
-  await refreshLibrary();
+  if (!state.libraryReady) await refreshLibrary();
+  else {
+    state.quizzes = [libraryMeta(record), ...state.quizzes.filter((item) => item.id !== record.id)].sort((a, b) => b.updatedAt - a.updatedAt);
+    renderLibrary();
+    renderDashboard();
+    updateStorageCount();
+  }
   scheduleAutoBackup();
 }
 
@@ -880,7 +932,7 @@ function setView(view) {
   if (typeof releaseIdleMedia === 'function') releaseIdleMedia();
   $$('.view').forEach((panel) => panel.classList.toggle('active', panel.dataset.viewPanel === view));
   $$('.nav-item[data-view]').forEach((button) => button.classList.toggle('active', button.dataset.view === (view === 'packs' ? 'settings' : view)));
-  const titles = { dashboard: 'Dashboard', make: 'Make a quiz', join: 'Join a quiz', library: 'My library', settings: 'Settings', packs: 'Themes and animations', play: 'Play quiz', host: 'Host live quiz', livePlayer: 'Live quiz', homework: 'Homework', board: 'Leaderboard', gallery: 'Gallery', shared: 'Shared quiz' };
+  const titles = { mistakes: 'My mistakes', dashboard: 'Dashboard', make: 'Make a quiz', join: 'Join a quiz', library: 'My library', settings: 'Settings', packs: 'Themes and animations', play: 'Play quiz', host: 'Host live quiz', livePlayer: 'Live quiz', homework: 'Homework', board: 'Leaderboard', gallery: 'Gallery', shared: 'Shared quiz' };
   if (view === 'library') renderLibrary();
   if (view === 'make') {
     if (typeof showMake === 'function') showMake(false);
@@ -889,11 +941,12 @@ function setView(view) {
   if (view === 'classes') ensureHomework().then(() => { if (state.view === 'classes') renderClasses(); }).catch((err) => toast(err.message, 'error'));
   if (view === 'homework') ensureHomework().then(() => { if (state.view === 'homework') renderHomework(); }).catch((err) => toast(err.message, 'error'));
   if (view === 'board') renderBoardView();
+  if (view === 'mistakes') ensurePlay().then(() => { if (state.view === 'mistakes') renderMistakes(); }).catch((err) => toast(err.message, 'error'));
   if (view === 'dashboard') renderRecentBoards();
   document.title = `${titles[view] || 'SkimQuiz'} · SkimQuiz`;
   window.scrollTo(0, 0);
   if (view === 'settings') ensureBackup().then(() => { bindAutoBackupRow(); renderAutoBackupRow(); }).catch(() => {});
-  if (view === 'dashboard') { syncBackupBanner(); syncHostResumeBanner(); syncSupportBanner(); }
+  if (view === 'dashboard') { syncBackupBanner(); syncHostResumeBanner(); syncSupportBanner(); syncMistakesCard(); }
   if (view === 'gallery') ensureShare().then(() => renderGallery()).catch((error) => toast(error.message, 'error'));
 }
 

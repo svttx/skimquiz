@@ -1,7 +1,7 @@
 ---
 type: tickets
 title: University exam tickets (example)
-description: Memorize exam tickets in 5-card ADHD sprints with memory anchors and smart re-queue.
+description: Memorize exam tickets in 5-card sprints with memory anchors and smart re-queue.
 ---
 
 ## Ticket 1: Explain the difference between HTTP and HTTPS

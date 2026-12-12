@@ -22,7 +22,7 @@ function bindEditorEvents() {
   $('#builderQuestions').addEventListener('input', markDirty);
   $('#builderQuestions').addEventListener('click', (event) => { if (event.target.closest('[data-bq]')) markDirty(); });
   $('#bTitle').addEventListener('input', markDirty);
-  ['#bSeconds', '#bCountdown', '#bPause', '#bAnimation', '#bDesign', '#bExamMinutes', '#bExamPool', '#bExamMix1', '#bExamMix2', '#bExamMix3', '#bPick', '#bRevealEnd', '#bAdhdMode', '#bRedemption', '#bShuffleQ', '#bShuffleO'].forEach((id) => $(id)?.addEventListener('change', markDirty));
+  ['#bSeconds', '#bCountdown', '#bPause', '#bAnimation', '#bDesign', '#bExamMinutes', '#bExamPool', '#bExamMix1', '#bExamMix2', '#bExamMix3', '#bPick', '#bRevealEnd', '#bMasteryMode', '#bRedemption', '#bShuffleQ', '#bShuffleO'].forEach((id) => $(id)?.addEventListener('change', markDirty));
   $('#addQuestion').addEventListener('click', markDirty);
   window.addEventListener('beforeunload', (event) => { if (state.dirty && draftExists()) { event.preventDefault(); event.returnValue = ''; } });
   // Parsing and redrawing the preview on every keystroke blocks the next paint on a long quiz (and on a big paste), so it waits for a short pause in typing.
@@ -69,12 +69,13 @@ function bindEditorEvents() {
   $('#bExamStageLock')?.addEventListener('change', (e) => editExam((c) => { c.stageLock = e.target.checked; }));
   $('#bPick')?.addEventListener('input', (event) => { const value = Number.parseInt(event.target.value, 10); state.builder.pick = Number.isFinite(value) && value > 0 ? Math.min(1000, value) : 0; syncPickNote(); });
   $('#bRevealEnd')?.addEventListener('change', (event) => { state.builder.revealEnd = event.target.checked; });
-  $('#bAdhdMode')?.addEventListener('change', (event) => { state.builder.adhdMode = event.target.checked; });
+  $('#bMasteryMode')?.addEventListener('change', (event) => { state.builder.masteryMode = event.target.checked; });
   $('#bRedemption')?.addEventListener('change', (event) => { state.builder.redemption = event.target.checked; });
   $('#bShuffleQ')?.addEventListener('change', (event) => { state.builder.shuffle = event.target.checked; });
   $('#bShuffleO')?.addEventListener('change', (event) => { state.builder.shuffleOptions = event.target.checked; });
   $('#builderQuestions').addEventListener('input', builderInput);
   $('#builderQuestions').addEventListener('click', builderClick);
+  $('#addFromBank')?.addEventListener('click', () => openQuestionBank());
   $('#addQuestion').addEventListener('click', () => {
     if (state.builder.questions.length >= 200) return toast('A quiz can contain up to 200 questions.', 'error');
     state.builder.questions.push(newQuestion());
@@ -83,6 +84,14 @@ function bindEditorEvents() {
     $(`.bq[data-q="${state.builder.questions.length - 1}"] [data-f="prompt"]`)?.focus();
   });
   $('#downloadTextButton').addEventListener('click', downloadText);
+  $('#downloadSheetButton')?.addEventListener('click', downloadSheet);
+  $('#printTestButton')?.addEventListener('click', async () => {
+    if (!builderGate()) return;
+    let quiz;
+    try { quiz = parseMarkdownQuiz($('#markdownInput').value); } catch (error) { toast(error.message, 'error'); return; }
+    if (quiz.type !== 'quiz') { toast('Only quizzes can be printed as a paper test.', 'error'); return; }
+    try { await ensurePrint(); printQuizDialog(quiz); } catch (error) { toast(error.message, 'error'); }
+  });
   $('#templateButton').addEventListener('click', () => { $('#markdownInput').value = EXAMPLE_MARKDOWN; state.editingId = null; $('#editorFileName').textContent = 'quick-science-check.md'; renderPreview(); });
   $('#clearEditorButton').addEventListener('click', () => { $('#markdownInput').value = ''; state.editingId = null; $('#editorFileName').textContent = 'untitled-quiz.md'; renderPreview(); setMessage('#editorMessage', 'Editor cleared.'); });
   $('#validateButton').addEventListener('click', validateEditor);
@@ -139,6 +148,7 @@ function bindEvents() {
   $$('[data-go]').forEach((button) => button.addEventListener('click', () => maybeLeave(() => setView(button.dataset.go))));
   $$('[data-back]').forEach((button) => button.addEventListener('click', goBack));
   $('#makeBack').addEventListener('click', () => { if (typeof editorBack === 'function') editorBack(); else setView('dashboard'); });
+  $$('[data-sheet-template]').forEach((button) => button.addEventListener('click', async () => { try { await ensureSheets(); downloadQuizTemplate(); } catch (error) { toast(error.message, 'error'); } }));
   $$('[data-example-dl]').forEach((button) => button.addEventListener('click', async () => { await ensureEditor(); downloadExample(button.dataset.exampleDl); }));
   $$('[data-make]').forEach((button) => button.addEventListener('click', async () => {
     if (button.dataset.make === 'import') { $('#fileInput').click(); return; }
@@ -176,8 +186,14 @@ function bindEvents() {
   $('#exitLiveButton')?.addEventListener('click', () => { if (activeSession()) setView('dashboard'); else leaveLiveRoom(); });
   // Closing the tab or refreshing in the middle of a quiz: warn first, and a homework run still reaches the leaderboard.
   window.addEventListener('beforeunload', (event) => { if (activeSession()) { event.preventDefault(); event.returnValue = ''; } });
+  document.addEventListener('visibilitychange', () => {
+    // Phones often close a background tab without any warning: save as soon as the page is hidden.
+    if (document.visibilityState === 'hidden' && state.localRun?.homework && typeof hwProgressSave === 'function' && localResumable(state.localRun.quiz)) hwProgressSave(state.localRun, { now: true });
+  });
   window.addEventListener('pagehide', (event) => {
     if (event.persisted || activeSession() !== 'local' || !state.localRun?.homework || typeof homeworkQuit !== 'function') return;
+    // A closed tab, a reload or a phone that kills the browser is not "leaving": save where the student is, and carry on next time.
+    if (typeof localResumable === 'function' && localResumable(state.localRun.quiz)) { hwProgressSave(state.localRun, { now: true }); return; }
     homeworkQuit(state.localRun);
   });
   $('#exitHostButton').addEventListener('click', () => { if (typeof hostLeave === 'function') hostLeave(); else setView('dashboard'); });
@@ -241,7 +257,7 @@ function qsSync() {
   parts.push(Number(b.seconds) ? `${Number(b.seconds) >= 60 ? `${Number(b.seconds) / 60} min` : `${Number(b.seconds)} s`} per question` : 'No timer');
   if ($('#bShuffleQ')?.checked) parts.push('shuffled');
   if ($('#bRevealEnd')?.checked) parts.push('answers at the end');
-  if ($('#bAdhdMode')?.checked) parts.push('practise until learned');
+  if ($('#bMasteryMode')?.checked) parts.push('practise until learned');
   const summary = $('#qsSummary');
   if (summary) summary.innerHTML = parts.map((part) => `<span>${escapeHTML(part)}</span>`).join(' · ');
   const reset = $('#qsResetDefaults');
@@ -257,10 +273,10 @@ const qsPoints = (preset) => $(`#roomGame [data-g="preset:${preset}"]`)?.click()
 
 // One click sets several options at once. Every option stays editable afterwards in its own tab.
 const QS_PRESETS = {
-  game: () => { qsSetChecked('#bRedemption', true); qsSetValue('#bDesign', ''); qsSetChecked('#bShuffleQ', true); qsSetChecked('#bShuffleO', true); qsSetChecked('#bRevealEnd', false); qsSetChecked('#bAdhdMode', false); if (!Number($('#bSeconds')?.value)) qsSetValue('#bSeconds', 20); qsPoints('game'); qsSetToggle('#gStreakOn', true); },
-  test: () => { qsSetChecked('#bRedemption', false); qsSetValue('#bDesign', ''); qsSetChecked('#bShuffleQ', true); qsSetChecked('#bShuffleO', true); qsSetChecked('#bRevealEnd', true); qsSetChecked('#bAdhdMode', false); qsPoints('test'); ['#gStreakOn', '#gBoost', '#gShield', '#gSpeed'].forEach((id) => qsSetToggle(id, false)); },
-  exam: () => { qsSetChecked('#bRedemption', false); qsSetValue('#bDesign', 'exam'); qsSetChecked('#bShuffleQ', true); qsSetChecked('#bShuffleO', true); qsSetChecked('#bRevealEnd', true); qsSetChecked('#bAdhdMode', false); qsPoints('test'); ['#gStreakOn', '#gBoost', '#gShield', '#gSpeed'].forEach((id) => qsSetToggle(id, false)); },
-  study: () => { qsSetChecked('#bRedemption', false); qsSetValue('#bDesign', ''); qsSetChecked('#bRevealEnd', false); qsSetChecked('#bAdhdMode', true); qsSetValue('#bSeconds', 0); qsPoints('test'); ['#gStreakOn', '#gBoost', '#gShield', '#gSpeed'].forEach((id) => qsSetToggle(id, false)); },
+  game: () => { qsSetChecked('#bRedemption', true); qsSetValue('#bDesign', ''); qsSetChecked('#bShuffleQ', true); qsSetChecked('#bShuffleO', true); qsSetChecked('#bRevealEnd', false); qsSetChecked('#bMasteryMode', false); if (!Number($('#bSeconds')?.value)) qsSetValue('#bSeconds', 20); qsPoints('game'); qsSetToggle('#gStreakOn', true); },
+  test: () => { qsSetChecked('#bRedemption', false); qsSetValue('#bDesign', ''); qsSetChecked('#bShuffleQ', true); qsSetChecked('#bShuffleO', true); qsSetChecked('#bRevealEnd', true); qsSetChecked('#bMasteryMode', false); qsPoints('test'); ['#gStreakOn', '#gBoost', '#gShield', '#gSpeed'].forEach((id) => qsSetToggle(id, false)); },
+  exam: () => { qsSetChecked('#bRedemption', false); qsSetValue('#bDesign', 'exam'); qsSetChecked('#bShuffleQ', true); qsSetChecked('#bShuffleO', true); qsSetChecked('#bRevealEnd', true); qsSetChecked('#bMasteryMode', false); qsPoints('test'); ['#gStreakOn', '#gBoost', '#gShield', '#gSpeed'].forEach((id) => qsSetToggle(id, false)); },
+  study: () => { qsSetChecked('#bRedemption', false); qsSetValue('#bDesign', ''); qsSetChecked('#bRevealEnd', false); qsSetChecked('#bMasteryMode', true); qsSetValue('#bSeconds', 0); qsPoints('test'); ['#gStreakOn', '#gBoost', '#gShield', '#gSpeed'].forEach((id) => qsSetToggle(id, false)); },
 };
 
 function bindQuizSettingsTabs() {

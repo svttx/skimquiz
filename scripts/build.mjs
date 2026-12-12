@@ -26,6 +26,21 @@ const run = (args) => {
 };
 const common = ['--minify-whitespace', '--minify-syntax', '--legal-comments=inline', '--log-level=warning', '--allow-overwrite'];
 const list = (dir, ext) => fs.readdirSync(dir).filter((f) => f.endsWith(ext)).map((f) => path.join(dir, f));
+
+// The app's scripts share one global scope (classic <script> tags): two files declaring the same top-level name stop the second
+// file from loading at all. Refuse to build when that happens.
+{
+  const seen = new Map();
+  const clashes = [];
+  for (const file of list(path.join(root, 'public', 'js'), '.js')) {
+    for (const match of fs.readFileSync(file, 'utf8').matchAll(/^(?:const|let|var|class|function|async function)\s+([A-Za-z_$][\w$]*)/gm)) {
+      const name = match[1];
+      if (seen.has(name) && seen.get(name) !== file) clashes.push(`${name}: ${path.basename(seen.get(name))} and ${path.basename(file)}`);
+      else seen.set(name, file);
+    }
+  }
+  if (clashes.length) { console.error(`Two scripts declare the same top-level name:\n  ${clashes.join('\n  ')}`); process.exit(1); }
+}
 const size = (files) => files.reduce((sum, f) => sum + fs.statSync(f).size, 0);
 
 const modern = list(path.join(out, 'js'), '.js');

@@ -65,6 +65,7 @@
       </div>
       <p class="privacy-note"><svg aria-hidden="true" class="ico ico-s"><use href="#i-lock"/></svg> Imported quizzes stay in this browser. Live questions and answers are encrypted end to end; only nicknames and points are kept on the server, for 7 days.</p>
     </div>
+    <div class="backup-banner mistakes-card" id="mistakesCard" hidden></div>
     <div id="recentBoards" hidden></div>
     <div>
       <div class="head-row tight"><h2>Recent quizzes</h2><button class="text-button" data-go="library">View all</button></div>
@@ -88,16 +89,16 @@
     <h2 class="make-group-title">Exams &amp; Uni Study</h2>
     <div class="quiz-grid">
       <button class="quiz-card pick" data-make="uni-ticket"><span class="pick-ico" aria-hidden="true"><svg class="ico"><use href="#i-brain"/></svg></span><h3>Uni Ticket Defense</h3><p>Write-your-answer uni exam mode: offline smart key-point grader, step-order check, Cloze &amp; FSRS.</p></button>
-      <button class="quiz-card pick" data-make="tickets"><span class="pick-ico" aria-hidden="true"><svg class="ico"><use href="#i-target"/></svg></span><h3>Exam tickets</h3><p>Uni ticket memorizer: 5-card ADHD sprints, hints &amp; smart re-queue.</p></button>
+      <button class="quiz-card pick" data-make="tickets"><span class="pick-ico" aria-hidden="true"><svg class="ico"><use href="#i-target"/></svg></span><h3>Exam tickets</h3><p>Uni ticket memorizer: 5-card sprints, hints &amp; smart re-queue.</p></button>
       <button class="quiz-card pick" data-make="flashcards"><span class="pick-ico" aria-hidden="true"><svg class="ico"><use href="#i-brain"/></svg></span><h3>Flashcards</h3><p>Flip each card, then rate yourself.</p></button>
     </div>
     <h2 class="make-group-title">Classroom &amp; Files</h2>
     <div class="quiz-grid">
       <button class="quiz-card pick" data-make="lesson"><span class="pick-ico" aria-hidden="true"><svg class="ico"><use href="#i-pad"/></svg></span><h3>Lesson</h3><p>Slides you move through live, one at a time.</p></button>
       <button class="quiz-card pick" data-make="text"><span class="pick-ico" aria-hidden="true"><svg class="ico"><use href="#i-note"/></svg></span><h3>Paste or write text</h3><p>Use the .txt or .md quiz format.</p></button>
-      <button class="quiz-card pick" data-make="import"><span class="pick-ico" aria-hidden="true"><svg class="ico"><use href="#i-tray"/></svg></span><h3>Import a file</h3><p>Open a .txt or .md file from this device.</p></button>
+      <button class="quiz-card pick" data-make="import"><span class="pick-ico" aria-hidden="true"><svg class="ico"><use href="#i-tray"/></svg></span><h3>Import a file</h3><p>Excel (.xlsx), CSV, .txt or .md. Kahoot and Wayground spreadsheets work too.</p></button>
     </div>
-    <p class="muted small" style="margin:24px 0 0">Making a quiz with AI? <button class="text-button" data-example-dl="md">Download example .md for AI</button> · <button class="text-button" data-make="import">Import .md</button></p>
+    <p class="muted small" style="margin:24px 0 0">Making a quiz with AI? <button class="text-button" data-example-dl="md">Download example .md for AI</button> · <button class="text-button" data-make="import">Import a file</button> · <span>Making it in Excel?</span> <button class="text-button" data-sheet-template>Download the Excel template</button></p>
     <p style="margin-top:16px"><button class="text-button" id="makeContinue" hidden>Continue your draft</button></p>
   </div>
   <div id="makeEditor" hidden>
@@ -113,7 +114,7 @@
         <button class="button gear-button" id="quizSettingsButton" type="button"><svg class="ico ico-s" aria-hidden="true"><use href="#i-sliders"/></svg>Settings</button>
         <button class="button button-primary" id="saveButton" type="button">Save</button>
       </div>
-      <input type="file" id="fileInput" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden><input type="file" id="imageInput" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+      <input type="file" id="fileInput" accept=".md,.markdown,.txt,.xlsx,.csv,text/markdown,text/plain,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden><input type="file" id="imageInput" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
     </div>
     <div id="builderPane" class="mk-layout">
       <aside class="mk-rail" aria-label="Questions">
@@ -121,6 +122,7 @@
         <div class="mk-view seg-toggle" role="group" aria-label="How to show questions"><button type="button" data-mk-view="one" aria-pressed="true">One at a time</button><button type="button" data-mk-view="all" aria-pressed="false">All questions</button></div>
         <ol class="mk-rail-list" id="builderRail"></ol>
         <button class="mk-add" id="addQuestion" type="button">+ Add question</button>
+        <button class="mk-add mk-add-bank" id="addFromBank" type="button">+ From my other quizzes</button>
       </aside>
       <div class="mk-main"><div id="builderQuestions"></div></div>
     </div>
@@ -137,7 +139,7 @@
           <div class="preview-body" id="previewBody"></div>
         </aside>
       </div>
-      <div class="actions" style="margin-top:12px"><button class="small-button" data-make="import">Import .md</button><button class="small-button" data-example-dl="md">Download example .md for AI</button></div>
+      <div class="actions" style="margin-top:12px"><button class="small-button" data-make="import">Import a file</button><button class="small-button" data-example-dl="md">Download example .md for AI</button><button class="small-button" data-sheet-template>Excel template</button></div>
     </div>
     <div class="mk-foot">
       <span class="mk-foot-note">Ready to use?</span>
@@ -180,7 +182,7 @@
             <div class="qs-row"><div class="qs-lab"><label for="bShuffleO">Shuffle answers</label><span>Mixes the order of A, B, C and D.</span></div><input type="checkbox" class="qs-switch" role="switch" id="bShuffleO"></div>
             <div class="qs-row"><div class="qs-lab"><label for="bRevealEnd">Show right answers only at the end</label><span>No right or wrong after each question.</span></div><input type="checkbox" class="qs-switch" role="switch" id="bRevealEnd"></div>
             <div class="qs-row" id="bPickWrap"><div class="qs-lab"><label for="bPick">Questions per play</label><span id="bPickNote"></span></div><input type="number" id="bPick" min="1" max="1000" step="1" inputmode="numeric" placeholder="All questions" aria-describedby="bPickNote"></div>
-            <div class="qs-row"><div class="qs-lab"><label for="bAdhdMode">Practise until learned</label><span>5 questions at a time; missed ones come back until they are right. Works solo, as homework and live.</span></div><input type="checkbox" class="qs-switch" role="switch" id="bAdhdMode"></div>
+            <div class="qs-row"><div class="qs-lab"><label for="bMasteryMode">Practise until learned</label><span>5 questions at a time; missed ones come back until they are right. Works solo, as homework and live.</span></div><input type="checkbox" class="qs-switch" role="switch" id="bMasteryMode"></div>
           </div>
         </section>
         <section class="qs-panel" role="tabpanel" id="qsPanel-timing" aria-labelledby="qsTab-timing" hidden>
@@ -299,6 +301,7 @@
         <section class="qs-panel" role="tabpanel" id="qsPanel-homework" aria-labelledby="qsTab-homework" hidden>
           <div id="homeworkRow">
             <div class="qs-row"><div class="qs-lab"><label for="hwDue">Due date</label><span>Up to 2 weeks ahead.</span></div><input type="datetime-local" id="hwDue"></div>
+            <div class="qs-row"><div class="qs-lab"><label for="hwOpens">Opens at (optional)</label><span>Students can open the link before, but can start only from this time. Leave empty to open now.</span></div><input type="datetime-local" id="hwOpens"></div>
             <div class="qs-row"><div class="qs-lab"><label for="hwPractice">Unlimited tries</label><span>Students can try as often as they like; their best score counts.</span></div><input type="checkbox" class="qs-switch" role="switch" id="hwPractice"></div>
             <details class="hw-anticheat" id="hwAntiCheat">
           <summary><strong>Anti-cheat (optional)</strong> <span class="muted small" id="hwAntiCheatState">off: students type any name</span></summary>
@@ -314,7 +317,7 @@
       </div>
     </div>
   </div>
-  <div class="qs-foot"><span class="qs-defaults" data-quiz-only><button class="small-button" id="qsSaveDefaults" type="button">Use these settings for my new quizzes</button><button class="link-button" id="qsResetDefaults" type="button" hidden>Back to standard settings</button></span><span class="muted small">Quiz file</span><button class="small-button" id="downloadButton" type="button">Download .md</button><button class="small-button" id="downloadTextButton" type="button">Download .txt</button></div>
+  <div class="qs-foot"><span class="qs-defaults" data-quiz-only><button class="small-button" id="qsSaveDefaults" type="button">Use these settings for my new quizzes</button><button class="link-button" id="qsResetDefaults" type="button" hidden>Back to standard settings</button></span><span class="muted small">Quiz file</span><button class="small-button" id="downloadButton" type="button">Download .md</button><button class="small-button" id="downloadTextButton" type="button">Download .txt</button><button class="small-button" id="downloadSheetButton" type="button">Download Excel</button><button class="small-button" id="printTestButton" type="button">Print paper test</button></div>
 </dialog>
 
 <section class="view" data-view-panel="join">
@@ -335,6 +338,10 @@
   <div class="library-bar"><input id="librarySearch" type="search" placeholder="Search your quizzes" aria-label="Search quizzes"><span class="muted small" id="libraryTotal">0 quizzes</span></div>
   <div class="quiz-grid" id="libraryQuizzes"></div>
   <div class="empty" id="libraryEmpty"><strong>No quizzes saved yet</strong><button class="button button-primary" data-go="make">Create a quiz</button></div>
+</section>
+
+<section class="view" data-view-panel="mistakes">
+  <div style="max-width:860px;margin:0 auto" id="mistakesStage"></div>
 </section>
 
 <section class="view" data-view-panel="classes">
@@ -377,7 +384,7 @@
         <button class="vibe-card" type="button" data-vibe="cram"><strong>2 AM Cram</strong><span>Dark Midnight, calm list, soft lo-fi, motion off.</span></button>
         <button class="vibe-card" type="button" data-vibe="arcade"><strong>Arcade Classroom</strong><span>Playful colors, Arcade motion, 8-bit chiptune, 2×2 tiles.</span></button>
         <button class="vibe-card" type="button" data-vibe="exam"><strong>Exam Simulator</strong><span>Clean paper look, book serif, single-column list, silent.</span></button>
-        <button class="vibe-card" type="button" data-vibe="adhd"><strong>ADHD Focus</strong><span>Wide-spaced large text, exam list, hidden timer, minimal chimes.</span></button>
+        <button class="vibe-card" type="button" data-vibe="focus"><strong>Calm Focus</strong><span>Wide-spaced large text, exam list, hidden timer, minimal chimes.</span></button>
       </div>
     </section>
     <section>

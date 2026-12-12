@@ -843,3 +843,65 @@ details.key-box summary{cursor:pointer}
 .app-credit{margin:6px 0 0;font-size:13px;color:var(--muted)}
 .app-credit a{color:var(--text);font-weight:700}
 body.is-playing footer{display:none}
+
+/* Paper test (js/14-print.js): a dialog on screen, the sheet only on paper */
+.print-dialog{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.45)}
+.print-dialog-card{width:min(440px,100%);display:grid;gap:8px}
+.pt-check{display:flex;gap:10px;align-items:center}
+.print-test{display:none}
+@media print{
+  body.printing-test > *:not(#printTest){display:none !important}
+  body.printing-test .print-test,body.printing-test .print-test *{visibility:visible}
+  body.printing-test{background:#fff}
+  .print-test{display:block;color:#000;font:12pt/1.4 Georgia,'Times New Roman',serif}
+  .pt-paper{break-after:page}
+  .pt-paper:last-child{break-after:auto}
+  .pt-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:10px}
+  .pt-head h1{font-size:18pt;margin:0}
+  .pt-head p{margin:2px 0 0}
+  .pt-version{font:700 16pt/1 sans-serif;border:2px solid #000;border-radius:6px;padding:6px 10px}
+  .pt-name{display:flex;gap:18px;margin:0 0 14px}
+  .pt-name span{display:flex;flex:1;gap:6px}
+  .pt-name i,.pt-line i{flex:1;border-bottom:1px solid #000;min-width:60px}
+  .pt-questions{padding-inline-start:22px;margin:0}
+  .pt-q{break-inside:avoid;margin:0 0 12px}
+  .pt-prompt{font-weight:700;margin-bottom:4px}
+  .pt-q img{max-height:6cm;max-width:100%}
+  .pt-options{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:1fr 1fr;gap:3px 18px}
+  .pt-options li{display:flex;gap:8px;align-items:baseline}
+  .pt-box{display:inline-grid;place-items:center;width:18px;height:18px;border:1px solid #000;border-radius:50%;font:700 9pt/1 sans-serif;flex:none}
+  .pt-line{display:flex;gap:8px;margin-top:10px}
+  .pt-key ol{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 24px;padding:0;list-style-position:inside}
+  .pt-key li{break-inside:avoid}
+  .pt-why{display:block;font-size:9pt;color:#333}
+  .pt-key-version{margin-bottom:12px}
+  .pt-key h2{font-size:13pt;margin:8px 0 4px}
+}
+/* My mistakes */
+.mistakes-card{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.mistakes-card p{margin:2px 0 0}
+.mistakes-list{display:grid;gap:10px;padding-inline-start:20px}
+.mistakes-list li > div{display:inline-block;width:calc(100% - 90px)}
+.mistakes-list li button{float:inline-end}
+.hw-carry{padding:10px 12px;border-radius:10px;background:var(--surface-2)}
+/* Class gradebook */
+.gradebook-wrap{overflow-x:auto;margin:8px 0}
+.gradebook th span{display:block;font-weight:400}
+.gradebook td{white-space:nowrap;text-align:center}
+.gradebook .gb-missed{color:var(--bad,#b3261e)}
+.gradebook .gb-low{background:color-mix(in srgb,var(--bad,#b3261e) 10%,transparent)}
+.bank-card{width:min(640px,100%);max-height:88vh;display:grid;grid-template-rows:auto auto auto 1fr auto;gap:8px}
+.bank-list{list-style:none;margin:0;padding:0;overflow:auto;display:grid;gap:6px;min-height:120px}
+.bank-list label{display:flex;gap:10px;align-items:flex-start;padding:8px;border:var(--bw,1px) solid var(--line,#ddd);border-radius:10px;cursor:pointer}
+.bank-list label span{display:grid;gap:2px}
+.mk-add-bank{margin-top:4px}
+.hw-countdown{font:800 clamp(2.4rem,9vw,4rem)/1.1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.04em;margin:12px 0;font-variant-numeric:tabular-nums}
+.cls-name{width:100%;min-width:8rem;border:0;background:transparent;font:inherit;padding:4px 6px;border-radius:6px}
+.cls-name:hover,.cls-name:focus{background:var(--surface-2);outline:var(--bw,1px) solid var(--line-strong,#999)}
+.gallery-grid>*{min-width:0}
+.gallery-card-top{overflow:hidden;max-height:120px}
+.gallery-tag{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gallery-cap{text-align:center;margin-top:16px}
+.share-row>div:first-child strong,.share-row>div:first-child span{overflow-wrap:anywhere}
+.gallery-card-body h3{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.gallery-card-body p{overflow-wrap:anywhere}

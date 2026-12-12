@@ -24,6 +24,153 @@ const HW_KEY = 'skimquiz-homework'; // teacher: [{id, title, due, md, link, crea
 const hwDoneKey = (id) => `skimquiz-hw-done-${id}`; // student: {k, n, s, sent} already earned on this device
 const hwPidKey = (id) => `skimquiz-hw-pid-${id}`; // student: random id that keeps one row per device on the board
 const hwRunsKey = (id) => `skimquiz-hw-runs-${id}`; // student (unlimited practice): [{s, t, c, n, left}] newest first
+const hwProgressKey = (id) => `skimquiz-hw-prog-${id}`; // student: where a run stopped (localProgress in js/06-local-play.js)
+const hwPendingKey = (id) => `skimquiz-hw-pending-${id}`; // student: graded answers waiting for a connection
+
+/* ---------- Progress that survives a lost connection or a closed tab ----------
+   After every answer the run's position is saved on this device. For class-list homework it is also sent to the server, at most
+   every 4 seconds (the last answer always follows) and whenever the page is hidden: compressed (gzip), then sealed with AES-GCM under a key made from the homework
+   link's key and the student's code key, so the server stores a small blob it cannot read. Opening the link again, on this device
+   or another one, carries on from the same question. Nothing is handed in until the student finishes or presses Exit. */
+const HW_PROGRESS_EVERY_MS = 4000;
+async function hwProgressCrypto(hw) {
+  const raw = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`skimquiz-progress:${hw.key}:${hw.id}:${hw.sid}:${hw.code}`));
+  return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+async function hwSqueeze(bytes, squeeze) {
+  const stream = new Blob([bytes]).stream().pipeThrough(squeeze ? new CompressionStream('gzip') : new DecompressionStream('gzip'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+async function hwProgressSeal(hw, progress) {
+  let body = new TextEncoder().encode(JSON.stringify(progress));
+  let flag = 0;
+  if (typeof CompressionStream === 'function') { try { body = await hwSqueeze(body, true); flag = 1; } catch { /* stored uncompressed */ } }
+  const plain = new Uint8Array(body.length + 1);
+  plain[0] = flag;
+  plain.set(body, 1);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await hwProgressCrypto(hw), plain));
+  const out = new Uint8Array(12 + cipher.length);
+  out.set(iv);
+  out.set(cipher, 12);
+  return b64(out);
+}
+async function hwProgressOpen(hw, text) {
+  const raw = unb64(text);
+  const plain = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(0, 12) }, await hwProgressCrypto(hw), raw.slice(12)));
+  const body = plain[0] === 1 ? await hwSqueeze(plain.slice(1), false) : plain.slice(1);
+  return JSON.parse(new TextDecoder().decode(body));
+}
+const hwProgressServer = (hw) => Boolean(hw?.sid && hw.key && /^[0-9a-f]{64}$/.test(String(hw.code || '')));
+async function hwProgressPost(hw, body, keepalive = false) {
+  const response = await fetch(new URL(`/api/hw/${hw.id}`, getApiBase()), { method: 'POST', keepalive, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sid: hw.sid, code: hw.code, ...(hw.key ? { p: await hwProof(hw.key) } : {}), ...body }) });
+  return response.ok ? response.json() : null;
+}
+// Sealing takes a few milliseconds, so it is done right after each answer; the upload waits up to HW_PROGRESS_EVERY_MS. When the page
+// is hidden or closed (now = true) the newest sealed copy goes at once with keepalive, in the same moment, because a closing page
+// cannot wait for anything.
+function hwProgressSend(hw, blob, sig, keepalive = false) {
+  hw.progAt = Date.now();
+  hw.sentFor = sig;
+  fetch(new URL(`/api/hw/${hw.id}`, getApiBase()), { method: 'POST', keepalive, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sid: hw.sid, code: hw.code, ...(hw.proofValue ? { p: hw.proofValue } : {}), op: 'progress', d: blob }) })
+    .then((response) => { if (!response.ok) hw.sentFor = ''; }).catch(() => { hw.sentFor = ''; }); // kept on this device; sent with the next answer
+}
+function hwProgressSave(run, { now = false } = {}) {
+  const hw = run?.homework;
+  if (!hw || typeof localProgress !== 'function') return;
+  const progress = { ...localProgress(run), sid: hw.sid || '' };
+  hwSet(hwProgressKey(hw.id), progress);
+  if (!hwProgressServer(hw)) return;
+  const sig = JSON.stringify({ ...progress, t: 0, rem: 0 });
+  if (now) {
+    window.clearTimeout(hw.progTimer);
+    if (hw.sealed && hw.sealedFor === sig) { if (hw.sentFor !== sig) hwProgressSend(hw, hw.sealed, sig, true); return; }
+  }
+  hwProgressSeal(hw, progress).then((blob) => {
+    hw.sealed = blob;
+    hw.sealedFor = sig;
+    window.clearTimeout(hw.progTimer);
+    const wait = now ? 0 : Math.max(0, HW_PROGRESS_EVERY_MS - (Date.now() - (hw.progAt || 0)));
+    if (wait) hw.progTimer = window.setTimeout(() => hwProgressSend(hw, blob, sig), wait);
+    else hwProgressSend(hw, blob, sig, now);
+  }).catch(() => { /* this browser cannot seal: the copy on this device is enough */ });
+}
+// The newer of this device's copy and the server's copy, for this student; null when there is nothing to carry on from.
+async function hwProgressLoad(hw) {
+  const local = hwGet(hwProgressKey(hw.id), null);
+  let best = local && local.v === 1 && (local.sid || '') === (hw.sid || '') ? local : null;
+  if (hwProgressServer(hw)) {
+    try {
+      const reply = await hwProgressPost(hw, { op: 'progress-get' });
+      if (reply?.submitted) return null;
+      if (reply?.d) { const remote = await hwProgressOpen(hw, reply.d); if (remote?.v === 1 && (!best || remote.t > best.t)) best = remote; }
+    } catch { /* offline, or saved by an older version: this device's copy is used */ }
+  }
+  return best && best.i > 0 ? best : null;
+}
+function hwProgressClear(id) {
+  try { localStorage.removeItem(hwProgressKey(id)); } catch { /* ignore */ }
+}
+
+/* ---------- Hand-ins that wait for a connection ----------
+   A hand-in that cannot reach the server stays on this device (the done entry, or hwPendingKey for graded answers) and its id goes
+   in the outbox. js/01-core.js tries again when the page opens, when the browser comes back online and every 30 seconds while
+   something is waiting, without the student doing anything. Homework with the phone check gets a fresh challenge first, so a late
+   hand-in is still signed by the same phone. */
+const HW_OUTBOX_KEY = 'skimquiz-hw-outbox';
+const hwOutbox = () => hwGet(HW_OUTBOX_KEY, []).filter((id) => /^[\w-]{4,40}$/.test(String(id)));
+function hwOutboxAdd(id) { const list = hwOutbox(); if (!list.includes(id)) hwSet(HW_OUTBOX_KEY, [...list, id].slice(-30)); }
+function hwOutboxRemove(id) { hwSet(HW_OUTBOX_KEY, hwOutbox().filter((x) => x !== id)); }
+async function hwFreshChallenge(id, entry) {
+  if (!entry.lock || !entry.sid) return entry.ch || '';
+  try {
+    const response = await fetch(new URL(`/api/hw/${id}`, getApiBase()), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ check: 1, sid: entry.sid, code: entry.code, ...(entry.key ? { p: await hwProof(entry.key) } : {}), pub: (await deviceKey()).pub }) });
+    const reply = await response.json().catch(() => ({}));
+    return reply.ch || entry.ch || '';
+  } catch { return entry.ch || ''; }
+}
+let hwFlushing = false;
+async function hwFlushOutbox() {
+  if (hwFlushing || navigator.onLine === false) return;
+  hwFlushing = true;
+  try {
+    for (const id of hwOutbox()) {
+      const pending = hwGet(hwPendingKey(id), null);
+      if (pending) {
+        pending.ch = await hwFreshChallenge(id, pending);
+        const body = JSON.stringify({ ...(pending.sid ? { sid: pending.sid, code: pending.code, ...(await hwLockFields(id, pending.sid, pending.ch)) } : { k: pending.k, n: pending.n }), a: pending.answers, ...(pending.key ? { p: await hwProof(pending.key) } : {}) });
+        let response;
+        try { response = await fetch(new URL(`/api/hw/${id}`, getApiBase()), { method: 'POST', headers: { 'content-type': 'application/json' }, body }); } catch { continue; }
+        const reply = await response.json().catch(() => ({}));
+        if (response.ok && reply.result) {
+          hwSet(hwDoneKey(id), { k: pending.k, n: pending.n, s: reply.result.s, sent: true, graded: true, result: reply.result, answers: pending.answers, items: [] });
+          try { localStorage.removeItem(hwPendingKey(id)); } catch { /* ignore */ }
+          hwOutboxRemove(id);
+          hwProgressClear(id);
+          toast(`Your homework "${String(pending.title || '').slice(0, 60)}" was handed in.`, 'success');
+        } else if (response.status === 403 || response.status === 409) {
+          try { localStorage.removeItem(hwPendingKey(id)); } catch { /* ignore */ }
+          hwOutboxRemove(id);
+          toast(reply.error || 'The server did not accept the saved answers.', 'error');
+        }
+        continue;
+      }
+      const entry = hwGet(hwDoneKey(id), null);
+      if (!entry || entry.sent) { hwOutboxRemove(id); continue; }
+      entry.ch = await hwFreshChallenge(id, entry);
+      let response;
+      try { response = await fetch(new URL(`/api/hw/${id}`, getApiBase()), { method: 'POST', headers: { 'content-type': 'application/json' }, body: await hwBody({ ...entry, hwId: id }) }); } catch { continue; }
+      if (response.ok) {
+        entry.sent = true;
+        hwSet(hwDoneKey(id), entry);
+        hwOutboxRemove(id);
+        const note = $('#hwSendNote');
+        if (note) note.textContent = 'Your points are on the class leaderboard.';
+        else toast('Your saved homework points were sent.', 'success');
+      } else if (response.status === 403 || response.status === 409) hwOutboxRemove(id);
+    }
+  } finally { hwFlushing = false; }
+}
 const HW_LINK_MAX = 30000; // characters; longer links break in chat apps and some browsers
 const HW_MD_MAX = 250000; // characters of quiz text (pictures not counted)
 const hwTextLength = (md) => String(md).replace(/\]\(data:image\/[^)\s]+\)/g, '](img)').length;
@@ -33,7 +180,7 @@ const hwTeacherHeaders = (item) => (item?.token ? { 'x-delete-token': item.token
 async function hwRegister(item, extra = {}) {
   if (!item?.token || item.reg) return true;
   try {
-    const response = await fetch(`${getApiBase()}/api/hw/${item.id}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ del: await sha256Hex(item.token), due: item.due, practice: Boolean(item.practice), proof: item.proofHash || '', n: item.qn || 0, ...extra }) });
+    const response = await fetch(`${getApiBase()}/api/hw/${item.id}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ del: await sha256Hex(item.token), due: item.due, ...(item.opens ? { open: item.opens } : {}), practice: Boolean(item.practice), proof: item.proofHash || '', n: item.qn || 0, ...extra }) });
     if (!response.ok) return false;
     item.reg = true;
     hwSet(HW_KEY, hwGet(HW_KEY, []).map((entry) => (entry.id === item.id ? { ...entry, reg: true } : entry)));
@@ -103,6 +250,9 @@ async function hwFetch(code) {
 async function homeworkAssign() {
   refreshHomeworkDue();
   const due = new Date($('#hwDue').value).getTime();
+  const opensRaw = $('#hwOpens')?.value ? new Date($('#hwOpens').value).getTime() : 0;
+  const opens = Number.isFinite(opensRaw) && opensRaw > Date.now() + 60000 ? opensRaw : 0;
+  if (opens && opens > due - 10 * 60000) return toast('The opening time must be at least 10 minutes before the due date.', 'error');
   if (!Number.isFinite(due) || due < Date.now() + HW_MIN_LEAD_MS) return toast('Choose a due date at least 10 minutes from now.', 'error');
   if (due > Date.now() + HW_MAX_LEAD_MS) return toast('Homework can stay open for 14 days at most. Choose an earlier due date.', 'error');
   const saved = await saveCurrentQuiz();
@@ -122,6 +272,7 @@ async function homeworkAssign() {
   }
   const data = { v: 1, id, t: saved.parsed.title, d: due, m: parts ? parts.studentMd : saved.raw };
   if (practice) data.p = 1;
+  if (opens) data.o = opens;
   if (graded) data.g = 1;
   if (klass) data.cv = 2;
   if (klass) data.r = klass.students.map((s) => ({ i: s.id, n: s.name, ...([50, 100].includes(s.extra) ? { x: s.extra } : {}) }));
@@ -147,7 +298,7 @@ async function homeworkAssign() {
   const token = Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join('');
   const proofHash = stored ? await sha256Hex(await hwProof(stored.key)) : '';
   const qn = Math.min(200, saved.parsed.questions?.length || 0);
-  const item = { id, title: saved.parsed.title, type: saved.parsed.type, practice, due, md: saved.raw, link, created: Date.now(), count: contentCount(saved.parsed), share: stored ? { id: stored.id, token: stored.token } : null, token, proofHash, qn, reg: false, graded, lock, ...(klass ? { classId: klass.id, className: klass.name, roster: data.r } : {}) };
+  const item = { id, title: saved.parsed.title, type: saved.parsed.type, practice, due, md: saved.raw, link, created: Date.now(), count: contentCount(saved.parsed), share: stored ? { id: stored.id, token: stored.token } : null, token, proofHash, qn, reg: false, ...(opens ? { opens } : {}), graded, lock, ...(klass ? { classId: klass.id, className: klass.name, roster: data.r } : {}) };
   const extra = {};
   if (klass) {
     toast('Preparing the class codes…');
@@ -179,7 +330,7 @@ async function homeworkOpenLink(code) {
     if (quiz.type !== 'quiz' && quiz.type !== 'passage') throw new Error('This link is not a quiz.');
     const key = code[0] === 's' ? code.split('.')[1] : '';
     const roster = Array.isArray(data.r) ? data.r.filter((s) => s && /^[a-z0-9]{6}$/.test(String(s.i)) && typeof s.n === 'string').slice(0, 200).map((s) => ({ i: s.i, n: cleanStudentName(s.n), ...([50, 100].includes(s.x) ? { x: s.x } : {}) })) : null;
-    state.hwOpen = { id: String(data.id), title: String(data.t || quiz.title).slice(0, 120), type: quiz.type, practice: data.p === 1, due: data.d, md: data.m, count: contentCount(quiz), key, points: pointsRuleText(quiz.game), graded: data.g === 1, roster: roster?.length ? roster : null, lock: data.l === 1 && Boolean(roster?.length), cv: data.cv === 2 ? 2 : 1 };
+    state.hwOpen = { id: String(data.id), title: String(data.t || quiz.title).slice(0, 120), type: quiz.type, practice: data.p === 1, due: data.d, md: data.m, count: contentCount(quiz), key, points: pointsRuleText(quiz.game), graded: data.g === 1, roster: roster?.length ? roster : null, lock: data.l === 1 && Boolean(roster?.length), cv: data.cv === 2 ? 2 : 1, opens: Number.isFinite(data.o) && data.o > 0 ? data.o : 0 };
   } catch (error) {
     state.hwOpen = { error: error.message || 'This homework link could not be opened.' };
   }
@@ -237,9 +388,11 @@ async function hwSubmit(id, entry) {
     if (!response.ok) throw new Error(String(response.status));
     entry.sent = true;
     hwSet(hwDoneKey(id), entry);
+    hwOutboxRemove(id);
     if (note()) note().textContent = state.hwOpen?.practice ? 'Your best score is on the class leaderboard.' : 'Your nickname and points are on the class leaderboard.';
   } catch {
-    if (note()) { note().innerHTML = 'Could not reach the leaderboard. <button class="small-button" id="hwRetry">Send again</button>'; $('#hwRetry')?.addEventListener('click', () => { note().textContent = 'Sending…'; hwSubmit(id, entry); }); }
+    hwOutboxAdd(id);
+    if (note()) { note().innerHTML = 'No connection right now. Your points are saved on this phone and will be sent by themselves when the connection is back. <button class="small-button" id="hwRetry">Send now</button>'; $('#hwRetry')?.addEventListener('click', () => { note().textContent = 'Sending…'; hwSubmit(id, entry); }); }
   }
 }
 
@@ -300,6 +453,24 @@ function renderHomeworkStudent() {
         stage.innerHTML = `<form class="panel" id="hwStartForm">${head}${hwWhoHTML(hw, last)}<p class="muted">Practice as many times as you like. Every run is saved on this device, and the class leaderboard keeps your best score.</p><button class="button button-primary" type="submit">${hwRuns(hw.id).length ? 'Practice again' : 'Start homework'}</button></form>${history}${teacherButton}`;
         $('#hwStartForm').addEventListener('submit', (event) => { event.preventDefault(); homeworkStart(); });
       }
+    } else if (!doneEntry && hwGet(hwPendingKey(hw.id), null)) {
+      stage.innerHTML = `<div class="panel">${head}<h2>Saved on this phone</h2><p>Your answers are kept on this device and will be handed in by themselves as soon as there is a connection.</p><div class="actions"><button class="button button-primary" id="hwPendingTry" type="button">Try now</button></div></div>${teacherButton}`;
+      $('#hwPendingTry').addEventListener('click', async (event) => { event.target.disabled = true; await hwFlushOutbox(); renderHomeworkStudent(); });
+    } else if (!doneEntry && !closed && hw.opens && Date.now() < hw.opens) {
+      stage.innerHTML = `<div class="panel hw-wait">${head}<h2>Opens ${escapeHTML(hwWhen(hw.opens))}</h2><div class="hw-countdown" id="hwOpensIn" role="timer" aria-live="off" translate="no"></div><p>Your teacher set a start time. Keep this page open: the Start button appears by itself.</p></div>${teacherButton}`;
+      const two = (n) => String(n).padStart(2, '0');
+      const tick = () => {
+        const box = $('#hwOpensIn');
+        if (state.hwOpen !== hw || !box) return;
+        const left = hw.opens - Date.now();
+        if (left <= 0) { renderHomeworkStudent(); return; }
+        const total = Math.ceil(left / 1000);
+        const d = Math.floor(total / 86400);
+        const h = Math.floor((total % 86400) / 3600);
+        box.textContent = `${d ? `${d}d ` : ''}${two(h)}:${two(Math.floor((total % 3600) / 60))}:${two(total % 60)}`;
+        window.setTimeout(tick, 1000 - (Date.now() % 1000) + 5); // on the second, so it never skips one
+      };
+      tick();
     } else if (doneEntry?.graded) {
       stage.innerHTML = `<div class="panel">${head}</div>${hwGradedResultHTML(hw, doneEntry)}<div class="panel" style="margin-top:16px"><div id="hwBoard"></div></div>${teacherButton}`;
       hwBindGradedResult(hw, doneEntry, stage);
@@ -312,7 +483,9 @@ function renderHomeworkStudent() {
     } else {
       let last = '';
       try { last = localStorage.getItem('skimquiz-hw-name') || ''; } catch { /* no storage */ }
-      stage.innerHTML = `<form class="panel" id="hwStartForm">${head}${hwWhoHTML(hw, last)}<p class="muted">${hwStartNote(hw)}</p><button class="button button-primary" type="submit">Start homework</button></form>${teacherButton}`;
+      const saved = hwGet(hwProgressKey(hw.id), null);
+      const carry = saved?.v === 1 && saved.i > 0 ? `<p class="hw-carry"><strong>You stopped at question ${Math.min(saved.i + 1, saved.o.length)} of ${saved.o.length}.</strong> Your answers so far are saved; you carry on from there.</p>` : '';
+      stage.innerHTML = `<form class="panel" id="hwStartForm">${head}${hwWhoHTML(hw, last)}${carry}<p class="muted">${hwStartNote(hw)}</p><button class="button button-primary" type="submit">${carry ? 'Continue homework' : 'Start homework'}</button></form>${teacherButton}`;
       $('#hwStartForm').addEventListener('submit', (event) => { event.preventDefault(); homeworkStart(); });
     }
   }
@@ -338,7 +511,7 @@ async function homeworkStart() {
     if (!name) return toast('Enter a nickname.', 'error');
     try { localStorage.setItem('skimquiz-hw-name', name); } catch { /* no storage */ }
   }
-  if (Date.now() > hw.due) { renderHomeworkStudent(); return; }
+  if (Date.now() > hw.due || (hw.opens && Date.now() < hw.opens)) { renderHomeworkStudent(); return; }
   let challenge = '';
   if (hw.roster || hw.graded) {
     // Checked before playing, so nobody plays a whole quiz and only then learns the code was wrong or it was already handed in.
@@ -362,12 +535,15 @@ async function homeworkStart() {
     try { hw.md = await absorbInlineImages(hw.md); } catch (error) { toast(error.message || 'Pictures could not be saved on this device.', 'error'); }
   }
   // Extra time comes only from the teacher's class list, never from the student's own setting.
-  startLocalQuiz({ raw: hw.md }, { extra: (sid && hw.roster?.find((s) => s.i === sid)?.x) || 0 });
+  const resume = await hwProgressLoad({ id: hw.id, key: hw.key || '', sid, code });
+  startLocalQuiz({ raw: hw.md }, { extra: (sid && hw.roster?.find((s) => s.i === sid)?.x) || 0, resume });
   const run = state.localRun;
   if (!run) return;
   keepAwake(true);
   run.homework = { id: hw.id, title: hw.title, due: hw.due, name, practice: Boolean(hw.practice), startedAt: Date.now(), key: hw.key || '', graded: Boolean(hw.graded), md: hw.md, ...(sid ? { sid, code } : {}), ...(challenge ? { ch: challenge } : {}) };
+  if (run.homework.key) run.homework.proofValue = await hwProof(run.homework.key); // ready for a save while the page closes
   $('#playModeLabel').textContent = 'HOMEWORK';
+  if (run.resumed) toast(`Welcome back. Carrying on from question ${Math.min(run.index + 1, run.questions.length)} of ${run.questions.length}.`, 'success');
 }
 
 // Saves one finished or abandoned practice run in this device's history (newest first, 50 at most).
@@ -384,20 +560,22 @@ function hwSaveRun(hw, run, left) {
 function homeworkQuit(run) {
   const hw = run?.homework;
   if (!hw) return;
+  hwProgressClear(hw.id);
   if (hw.graded) { homeworkFinishGraded(run, true).catch(() => {}); return; }
   if (hw.practice) { hwSaveRun(hw, run, true); return; }
   if (hwGet(hwDoneKey(hw.id), null)) return;
   keepAwake(false);
-  const entry = { k: hw.sid ? `roster-${hw.sid}` : hwPid(hw.id), ...(hw.sid ? { sid: hw.sid, code: hw.code, ch: hw.ch, hwId: hw.id } : {}), n: `${hw.name.slice(0, 17)} (left)`.slice(0, 24), s: Math.max(0, Math.round(run.score || 0)), r: hwMarks(run), key: hw.key || '', sent: false, left: true };
+  const entry = { k: hw.sid ? `roster-${hw.sid}` : hwPid(hw.id), ...(hw.sid ? { sid: hw.sid, code: hw.code, ch: hw.ch, hwId: hw.id, lock: Boolean(state.hwOpen?.lock) } : {}), n: `${hw.name.slice(0, 17)} (left)`.slice(0, 24), s: Math.max(0, Math.round(run.score || 0)), r: hwMarks(run), key: hw.key || '', sent: false, left: true };
   hwSet(hwDoneKey(hw.id), entry);
   hwBody(entry).then((body) => fetch(new URL(`/api/hw/${hw.id}`, getApiBase()), { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body }))
-    .then((response) => { if (response.ok) { entry.sent = true; hwSet(hwDoneKey(hw.id), entry); } }).catch(() => { /* retried the next time the student opens the link */ });
+    .then((response) => { if (response.ok) { entry.sent = true; hwSet(hwDoneKey(hw.id), entry); } else if (response.status >= 500) hwOutboxAdd(hw.id); }).catch(() => hwOutboxAdd(hw.id));
 }
 
 // Called by renderLocalResults at the end of a homework run.
 function homeworkFinish(run) {
   const hw = run.homework;
   keepAwake(false);
+  hwProgressClear(hw.id);
   const marks = hwMarks(run);
   if (hw.practice) {
     const before = hwBest(hwRuns(hw.id));
@@ -405,12 +583,12 @@ function homeworkFinish(run) {
     const best = hwBest(runs);
     // Only a new best needs sending; the leaderboard row keeps the highest score it has seen.
     const prev = hwGet(hwDoneKey(hw.id), null);
-    const entry = { k: hw.sid ? `roster-${hw.sid}` : hwPid(hw.id), ...(hw.sid ? { sid: hw.sid, code: hw.code, ch: hw.ch, hwId: hw.id } : {}), n: hw.name, s: best, last: runs[0].s, best: true, key: hw.key || '', ...(runs[0].s >= best && marks ? { r: marks } : prev?.r ? { r: prev.r } : {}), sent: !(runs[0].s > before) && Boolean(prev?.sent) };
+    const entry = { k: hw.sid ? `roster-${hw.sid}` : hwPid(hw.id), ...(hw.sid ? { sid: hw.sid, code: hw.code, ch: hw.ch, hwId: hw.id, lock: Boolean(state.hwOpen?.lock) } : {}), n: hw.name, s: best, last: runs[0].s, best: true, key: hw.key || '', ...(runs[0].s >= best && marks ? { r: marks } : prev?.r ? { r: prev.r } : {}), sent: !(runs[0].s > before) && Boolean(prev?.sent) };
     hwSet(hwDoneKey(hw.id), entry);
     homeworkShowDone(hw.id, entry, $('#playStage'), { id: hw.id, practice: true });
     return;
   }
-  const entry = { k: hw.sid ? `roster-${hw.sid}` : hwPid(hw.id), ...(hw.sid ? { sid: hw.sid, code: hw.code, ch: hw.ch, hwId: hw.id } : {}), n: hw.name, s: run.score, r: marks, key: hw.key || '', sent: false };
+  const entry = { k: hw.sid ? `roster-${hw.sid}` : hwPid(hw.id), ...(hw.sid ? { sid: hw.sid, code: hw.code, ch: hw.ch, hwId: hw.id, lock: Boolean(state.hwOpen?.lock) } : {}), n: hw.name, s: run.score, r: marks, key: hw.key || '', sent: false };
   hwSet(hwDoneKey(hw.id), entry);
   homeworkShowDone(hw.id, entry, $('#playStage'), { id: hw.id });
 }
@@ -454,7 +632,7 @@ function renderHomeworkTeacher() {
         <div class="quiz-cover"><span class="quiz-kind">${escapeHTML(kind.label)}</span></div>
         <div class="quiz-body">
           <h3 title="${escapeHTML(item.title)}">${escapeHTML(item.title)}</h3>
-          <p>${closed ? `Closed ${escapeHTML(hwWhen(item.due))}` : `Due ${escapeHTML(hwWhen(item.due))}`}</p>${closed ? (() => { const left = Math.max(0, Math.ceil((item.due + 7 * 86400e3 - Date.now()) / 86400e3)); return `<p class="hw-keep${left <= 3 ? ' is-soon' : ''}">Results are deleted ${left === 0 ? 'today' : left === 1 ? 'tomorrow' : `in ${left} days`}. Download the CSV to keep them.</p>`; })() : ''}
+          <p>${closed ? `Closed ${escapeHTML(hwWhen(item.due))}` : `${item.opens && Date.now() < item.opens ? `Opens ${escapeHTML(hwWhen(item.opens))} · ` : ''}Due ${escapeHTML(hwWhen(item.due))}`}</p>${closed ? (() => { const left = Math.max(0, Math.ceil((item.due + 7 * 86400e3 - Date.now()) / 86400e3)); return `<p class="hw-keep${left <= 3 ? ' is-soon' : ''}">Results are deleted ${left === 0 ? 'today' : left === 1 ? 'tomorrow' : `in ${left} days`}. Download the CSV to keep them.</p>`; })() : ''}
           <div class="quiz-meta"><span>${item.count} question${item.count === 1 ? '' : 's'}</span>${chipHtml}${createdLabel ? `<span class="quiz-date">${escapeHTML(createdLabel)}</span>` : ''}</div>
           <div class="quiz-actions"><button class="qa-primary" data-hw-open="${id}">Details</button><button data-hw-copy="${id}" aria-label="Copy student link" title="Copy student link">${ico('copy', 'ico-s')}</button></div>
         </div>
@@ -497,7 +675,7 @@ function renderHomeworkTeacher() {
   let prompts = [];
   try { prompts = (parseMarkdownQuiz(selected.md).questions || []).map((q) => q.prompt); } catch { /* the board still works without prompts */ }
   if (selected.token && !selected.reg) hwRegister(selected);
-  boardWatch($('#hwBoard'), `/api/hw/${selected.id}`, null, 'No one has finished yet.', { headers: hwTeacherHeaders(selected), names: hwRosterNames(selected), teacher: { title: selected.title, prompts, roster: selected.roster || null, resetUrl: selected.lock ? `/api/hw/${selected.id}` : '' } });
+  boardWatch($('#hwBoard'), `/api/hw/${selected.id}`, null, 'No one has finished yet.', { headers: hwTeacherHeaders(selected), names: hwRosterNames(selected), cacheId: selected.classId ? selected.id : '', teacher: { title: selected.title, prompts, roster: selected.roster || null, resetUrl: selected.lock ? `/api/hw/${selected.id}` : '' } });
   stage.onclick = (event) => {
     const id = event.target.closest('button')?.id;
     if (id === 'hwAllBack') { state.hw = null; renderHomeworkTeacher(); }
@@ -538,6 +716,63 @@ function renderHomeworkTeacher() {
      their own code, and keeps one result per student. The student's browser does the same PBKDF2 run and sends only its result.
    The teacher's view shows who has not handed in yet. */
 const CLASSES_KEY = 'skimquiz-classes';
+
+/* ---------- Gradebook ----------
+   One table per class: every student × every homework assigned to that class from this browser, with points and % right. The
+   server deletes results 7 days after the due date, so each result list the teacher sees is also kept here (localStorage
+   `skimquiz-hw-results-ID`, only student ids, points and right/wrong marks); the gradebook uses the server's copy while it exists
+   and this one after. Names come from the class list in this browser, as everywhere else. */
+const hwResultsKey = (id) => `skimquiz-hw-results-${id}`;
+function hwCacheResults(id, data) {
+  if (!Array.isArray(data?.rows)) return;
+  hwSet(hwResultsKey(id), { at: Date.now(), rows: data.rows.filter((row) => row.sid).map((row) => ({ sid: row.sid, s: row.s, ...(typeof row.r === 'string' ? { r: row.r } : {}), t: row.t })) });
+}
+async function gradebookColumns(klass) {
+  const items = hwGet(HW_KEY, []).filter((item) => item.classId === klass.id).sort((a, b) => (a.due || 0) - (b.due || 0));
+  return Promise.all(items.map(async (item) => {
+    let rows = null;
+    if (item.token) {
+      try {
+        const response = await fetch(new URL(`/api/hw/${item.id}`, getApiBase()), { cache: 'no-store', headers: hwTeacherHeaders(item) });
+        if (response.ok) { const data = await response.json(); hwCacheResults(item.id, data); rows = data.rows.filter((row) => row.sid); }
+      } catch { /* offline: the copy kept here is used */ }
+    }
+    if (!rows) rows = hwGet(hwResultsKey(item.id), null)?.rows || null;
+    return { item, rows };
+  }));
+}
+const gradebookPct = (row) => {
+  if (typeof row?.r !== 'string') return null;
+  const asked = [...row.r].filter((c) => c !== '-').length;
+  return asked ? Math.round((100 * [...row.r].filter((c) => c === '1').length) / asked) : null;
+};
+async function renderGradebook(klass, mount) {
+  mount.innerHTML = '<p class="muted">Loading the results…</p>';
+  const cols = await gradebookColumns(klass);
+  if (!cols.length) { mount.innerHTML = '<p class="muted">No homework has been assigned to this class from this browser yet.</p>'; return; }
+  const now = Date.now();
+  const cell = (col, sid) => {
+    if (!col.rows) return { text: '?', title: 'Results deleted before they were kept here' };
+    const row = col.rows.find((r) => r.sid === sid);
+    if (!row) return { text: now > col.item.due ? 'missed' : '—', missed: now > col.item.due };
+    const pct = gradebookPct(row);
+    return { text: `${Number(row.s).toLocaleString()}${pct == null ? '' : ` · ${pct}%`}`, pct, s: row.s };
+  };
+  const average = (sid) => {
+    const list = cols.map((col) => cell(col, sid)).filter((c) => c.pct != null || c.missed).map((c) => (c.missed ? 0 : c.pct));
+    return list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : null;
+  };
+  mount.innerHTML = `<div class="gradebook-wrap"><table class="class-table gradebook"><thead><tr><th>Student</th>${cols.map((col) => `<th title="${escapeHTML(col.item.title)}">${escapeHTML(String(col.item.title).slice(0, 28))}<span class="muted small">${escapeHTML(hwWhen(col.item.due))}</span></th>`).join('')}<th>Average</th></tr></thead>
+    <tbody>${klass.students.map((s) => `<tr><th scope="row">${escapeHTML(s.name)}</th>${cols.map((col) => { const c = cell(col, s.id); return `<td class="${c.missed ? 'gb-missed' : c.pct != null && c.pct < 50 ? 'gb-low' : ''}"${c.title ? ` title="${escapeHTML(c.title)}"` : ''}>${escapeHTML(c.text)}</td>`; }).join('')}<td><strong>${average(s.id) == null ? '—' : `${average(s.id)}%`}</strong></td></tr>`).join('')}</tbody></table></div>
+    <p class="muted small">Points · % right. "Missed" counts as 0% in the average once the due date has passed. Results are kept in this browser after the server deletes them, so open this page now and then.</p>
+    <div class="actions"><button class="button" type="button" id="gbXlsx">Download gradebook (Excel)</button><button class="button" type="button" id="gbCsv">CSV</button></div>`;
+  const table = (format) => downloadTable(`${klass.name.replace(/[^0-9A-Za-z\u00C0-\uFFFF]+/g, '-').slice(0, 40) || 'class'}-gradebook.csv`, [
+    ['Student', ...cols.flatMap((col) => [`${col.item.title} (points)`, `${col.item.title} (% right)`]), 'Average % right'],
+    ...klass.students.map((s) => [s.name, ...cols.flatMap((col) => { const c = cell(col, s.id); return c.s != null ? [c.s, c.pct ?? ''] : [c.text, '']; }), average(s.id) ?? '']),
+  ], format);
+  $('#gbXlsx', mount).addEventListener('click', () => table('xlsx'));
+  $('#gbCsv', mount).addEventListener('click', () => table('csv'));
+}
 // 100,000 rounds: about a tenth of a second on a phone, so a stolen copy of the server data costs an attacker the same per guess.
 const CODE_ITERATIONS = 100000;
 async function studentCodeKey(hwId, sid, code) {
@@ -576,15 +811,29 @@ function renderClasses() {
   if (open) {
     stage.innerHTML = `<p style="margin:0 0 16px"><button class="back-button" id="clsBack" type="button">← All classes</button></p>
     <div class="panel"><h1>${escapeHTML(open.name)}</h1><p class="muted">${open.students.length} student${open.students.length === 1 ? '' : 's'}. Give each student their code once (print the slips, or read them out). The codes stay the same for every homework you assign to this class.</p>
-      <div class="actions"><button class="button button-primary" id="clsPrint" type="button">Print code slips</button><button class="button" id="clsCsv" type="button">Download codes (CSV)</button></div>
-      <table class="class-table"><thead><tr><th>Name</th><th>Code</th><th>Extra time</th></tr></thead><tbody>${open.students.map((s) => `<tr><td>${escapeHTML(s.name)}</td><td><code>${escapeHTML(s.code)}</code></td><td><select data-extra="${escapeHTML(s.id)}" aria-label="Extra time for ${escapeHTML(s.name)}"><option value="0">None</option><option value="50"${s.extra === 50 ? ' selected' : ''}>50% more</option><option value="100"${s.extra === 100 ? ' selected' : ''}>Twice as long</option></select></td></tr>`).join('')}</tbody></table>
+      <div class="actions"><button class="button button-primary" id="clsPrint" type="button">Print code slips</button><button class="button" id="clsXlsx" type="button">Download codes (Excel)</button><button class="button" id="clsCsv" type="button">CSV</button></div>
+      <table class="class-table"><thead><tr><th>Name</th><th>Code</th><th>Extra time</th></tr></thead><tbody>${open.students.map((s) => `<tr><td><input class="cls-name" data-rename="${escapeHTML(s.id)}" value="${escapeHTML(s.name)}" maxlength="40" aria-label="Name" data-no-i18n></td><td><code>${escapeHTML(s.code)}</code></td><td><select data-extra="${escapeHTML(s.id)}" aria-label="Extra time for ${escapeHTML(s.name)}"><option value="0">None</option><option value="50"${s.extra === 50 ? ' selected' : ''}>50% more</option><option value="100"${s.extra === 100 ? ' selected' : ''}>Twice as long</option></select></td></tr>`).join('')}</tbody></table>
       <p class="muted small">Extra time applies to homework you assign to this class from now on (each question's timer and the exam time limit).</p>
-      <label class="field" for="clsNames">Edit names (one per line). Students who stay keep their code.</label>
+      <h2 style="margin-top:20px">Gradebook</h2>
+      <div id="clsGradebook"><button class="button" id="clsGradebookOpen" type="button">Show every homework result</button></div>
+      <p class="muted small">To fix or change a name, edit it in the table: the student keeps their code and results. Homework links already sent still show the old name in the list, which is fine: it is the same student.</p>
+      <label class="field" for="clsNames">Add or remove students (one name per line). Students who stay keep their code.</label>
       <textarea id="clsNames" rows="8" style="width:100%" data-no-i18n>${escapeHTML(open.students.map((s) => s.name).join('\n'))}</textarea>
       <div class="actions" style="margin-top:12px"><button class="button" id="clsSave" type="button">Save names</button><button class="button button-danger-soft" id="clsDelete" type="button">Delete class</button></div>
     </div>
     <div class="print-slips" aria-hidden="true">${open.students.map((s) => `<div class="slip"><strong>${escapeHTML(s.name)}</strong><span>${escapeHTML(open.name)}</span><code>${escapeHTML(s.code)}</code><small>Your homework code. Keep it private.</small></div>`).join('')}</div>`;
     stage.onchange = (event) => {
+      const renamed = event.target.closest('[data-rename]');
+      if (renamed) {
+        // A rename keeps the student's id and code, so earlier results, the gradebook and their code slip stay theirs.
+        const name = cleanStudentName(renamed.value);
+        const clash = open.students.some((s) => s.id !== renamed.dataset.rename && s.name.toLowerCase() === name.toLowerCase());
+        if (!name || clash) { toast(name ? 'Another student already has that name.' : 'Type a name.', 'error'); renamed.value = open.students.find((s) => s.id === renamed.dataset.rename)?.name || ''; return; }
+        classesSet(classesGet().map((c) => (c.id === open.id ? { ...c, students: c.students.map((s) => (s.id === renamed.dataset.rename ? { ...s, name } : s)) } : c)));
+        toast('Name changed. Their code stays the same.', 'success');
+        renderClasses();
+        return;
+      }
       const box = event.target.closest('[data-extra]');
       if (!box) return;
       const extra = Number(box.value);
@@ -594,8 +843,9 @@ function renderClasses() {
     stage.onclick = (event) => {
       const id = event.target.closest('button')?.id;
       if (id === 'clsBack') { state.classOpen = null; renderClasses(); }
+      else if (id === 'clsGradebookOpen') renderGradebook(open, $('#clsGradebook'));
       else if (id === 'clsPrint') window.print();
-      else if (id === 'clsCsv') downloadCSV(`${open.name.replace(/[^0-9A-Za-z\u00C0-\uFFFF]+/g, '-').slice(0, 40) || 'class'}-codes.csv`, [['Name', 'Code'], ...open.students.map((s) => [s.name, s.code])]);
+      else if (id === 'clsCsv' || id === 'clsXlsx') downloadTable(`${open.name.replace(/[^0-9A-Za-z\u00C0-\uFFFF]+/g, '-').slice(0, 40) || 'class'}-codes.csv`, [['Name', 'Code', 'Extra time'], ...open.students.map((s) => [s.name, s.code, s.extra ? `+${s.extra}%` : ''])], id === 'clsXlsx' ? 'xlsx' : 'csv');
       else if (id === 'clsSave') {
         const students = rosterFromText($('#clsNames').value, open.students);
         if (!students.length) return toast('Add at least one name.', 'error');
@@ -711,7 +961,7 @@ async function hwSendGraded(run, keepalive = false) {
 function hwGradedResultHTML(hw, entry) {
   const res = entry.result;
   const due = hwWhen(hw.due);
-  const rows = (entry.items || []).map((item, i) => `<li class="end-review-row ${item.ok ? 'is-ok' : 'is-bad'}"><div class="end-review-top"><span class="end-review-num">${i + 1}</span><strong class="end-review-q">${escapeHTML(item.prompt)}</strong><span class="end-review-mark">${ico(item.ok ? 'check' : 'x', 'ico-s')} ${item.ok ? 'Right' : item.asked === false ? 'Not in your set' : 'Not right'}</span></div><div class="end-review-line">Your answer: <strong>${item.picked ? escapeHTML(item.picked) : 'No answer'}</strong></div></li>`).join('');
+  const rows = (entry.items || []).map((item, i) => `<li class="end-review-row ${item.ok ? 'is-ok' : 'is-bad'}"><div class="end-review-top"><span class="end-review-num">${i + 1}</span><strong class="end-review-q">${richText(item.prompt)}</strong><span class="end-review-mark">${ico(item.ok ? 'check' : 'x', 'ico-s')} ${item.ok ? 'Right' : item.asked === false ? 'Not in your set' : 'Not right'}</span></div><div class="end-review-line">Your answer: <strong>${item.picked ? escapeHTML(item.picked) : 'No answer'}</strong></div></li>`).join('');
   return `<div class="play-card result-hero"><div class="result-score">${res.asked ? Math.round((100 * res.right) / res.asked) : 0}%</div><h2>Handed in</h2>
     <p>Marked by the server: <strong>${res.right} of ${res.asked}</strong> right.</p>
     <div class="result-stats"><div class="result-stat"><strong>${Number(res.s).toLocaleString()}</strong><span>Points</span></div><div class="result-stat"><strong>${res.right}/${res.asked}</strong><span>Right answers</span></div></div>
@@ -759,18 +1009,36 @@ async function homeworkFinishGraded(run, left = false) {
     const items = base.map((q, i) => ({ prompt: q.prompt, ok: result.r[i] === '1', asked: result.r[i] !== '-', picked: answers[i] == null || answers[i] === '-' ? '' : isText(q) ? String(answers[i]) : choiceList(answers[i]).map((at) => q.options[at]).join(', ') }));
     const entry = { k: hw.sid ? `roster-${hw.sid}` : hwPid(hw.id), n: hw.name, s: result.s, sent: true, graded: true, result, answers, items: items.filter((item) => item.asked), left };
     hwSet(hwDoneKey(hw.id), entry);
+    hwProgressClear(hw.id);
+    hwOutboxRemove(hw.id);
+    try { localStorage.removeItem(hwPendingKey(hw.id)); } catch { /* ignore */ }
     if (left || !stage) return;
     stage.innerHTML = hwGradedResultHTML({ ...hw, md }, entry) + '<div class="panel" style="margin-top:16px"><div id="hwBoard"></div></div>';
     hwBindGradedResult({ ...hw, md }, entry, stage);
     boardWatch($('#hwBoard'), `/api/hw/${hw.id}`, entry.k, 'The leaderboard is empty.', { names: hwRosterNames(open) });
   } catch (error) {
+    const final = error.status === 403 || error.status === 409;
+    if (!final) {
+      // No connection (or the server is busy): the answers wait on this device and go by themselves when the connection is back.
+      hwSet(hwPendingKey(hw.id), { k: hw.sid ? `roster-${hw.sid}` : hwPid(hw.id), n: hw.name, title: hw.title, sid: hw.sid || '', code: hw.code || '', key: hw.key || '', ch: hw.ch || '', lock: Boolean(open?.lock), answers });
+      hwOutboxAdd(hw.id);
+    } else hwProgressClear(hw.id);
     if (left || !stage) return;
-    stage.innerHTML = `<div class="play-card result-hero"><h2>Not handed in yet</h2><p>${escapeHTML(error.message)}</p>${error.status === 403 || error.status === 409 ? '' : '<div class="actions" style="justify-content:center"><button class="button button-primary" id="hwRetrySend" type="button">Try again</button></div>'}</div>`;
+    stage.innerHTML = final
+      ? `<div class="play-card result-hero"><h2>Not handed in</h2><p>${escapeHTML(error.message)}</p></div>`
+      : `<div class="play-card result-hero"><h2>Saved on this phone</h2><p>There is no connection right now. Your answers are kept here and will be handed in by themselves as soon as the connection is back. You can close this page.</p><div class="actions" style="justify-content:center"><button class="button button-primary" id="hwRetrySend" type="button">Try now</button></div></div>`;
     $('#hwRetrySend')?.addEventListener('click', () => homeworkFinishGraded(run));
   }
 }
 
-const hwRosterNames = (hw) => Object.fromEntries((hw?.roster || []).map((s) => [s.i, s.n]));
+// Names for a homework's student ids. On the teacher's device the class list as it is now wins, so renaming a student after
+// assigning shows the new name everywhere; the names inside the homework link (what students pick from) are a copy made at assignment.
+const hwRosterNames = (hw) => {
+  const names = Object.fromEntries((hw?.roster || []).map((s) => [s.i, s.n]));
+  const klass = hw?.classId ? classesGet().find((c) => c.id === hw.classId) : null;
+  for (const s of klass?.students || []) if (names[s.id] != null) names[s.id] = s.name;
+  return names;
+};
 
 
 /* ---------- Device lock (class homework) ----------

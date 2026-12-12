@@ -1,5 +1,5 @@
 {
-  "v": 12,
+  "v": 16,
   "lang": "zh",
   "dir": "ltr",
   "t": {
@@ -31,7 +31,6 @@
     "Add to quiz file": "添加到测验文件",
     "Added to the quiz file.": "已添加到测验文件。",
     "Added to the quiz.": "已添加到测验。",
-    "ADHD Focus": "ADHD 专注",
     "Advanced": "高级",
     "Advanced settings": "高级设置",
     "AFTER": "之后",
@@ -936,7 +935,6 @@
     "Classroom & Files": "课堂与文件",
     "Uni Ticket Defense": "大学考题口述/默写模式",
     "Write-your-answer uni exam mode: offline smart key-point grader, step-order check, Cloze & FSRS.": "大学考题默写模式：离线智能要点评分、步骤顺序检测、自动填空与 FSRS 记忆调度。",
-    "ADHD Mastery mode (5 at a time; missed questions return until mastered — works locally, as homework & live)": "ADHD 专注掌握模式（每次 5 题，错题反复出现直至掌握——支持本地、作业与实时房间）",
     "Exam question selection": "考试抽题方式",
     "Precise (by answer count)": "精确配比（按正确答案数）",
     "Random from pool": "从题库完全随机",
@@ -978,10 +976,8 @@
     "Uni Ticket Defense (Write & Check)": "考题默写与智能检查",
     "Fill-in-the-Blanks (Auto Cloze)": "自动填空练习（Cloze）",
     "Oral Exam Draw (3 min prep)": "随机抽题（3分钟准备）",
-    "5-ticket ADHD flip sprint": "5 题 ADHD 翻卡冲刺",
     "10-ticket flip sprint": "10 题翻卡冲刺",
     "Memory scheduler": "记忆调度算法",
-    "Simple ADHD re-queue (+2 / +5)": "简单 ADHD 重排（+2 / +5）",
     "FSRS Spaced Repetition (Exam-date aware)": "FSRS 间隔重复（按考试日期优化）",
     "Exam in (days, 0 = today)": "距离考试（天，0 = 今天）",
     "Check my answer": "检查我的答案",
@@ -1032,7 +1028,6 @@
     "Homework and leaderboard details deleted.": "作业及排行榜详情已删除。",
     "Live session stopped and details deleted.": "实时房间已停止并删除详情。",
     "Live session closed and details deleted.": "实时房间已关闭并删除详情。",
-    "ADHD Quiz": "专注测验",
     "Draft": "草稿",
     "Write & Check": "作答与批改",
     "Random": "随机",
@@ -1061,15 +1056,17 @@
     "Your best:": "你的最高分：",
     "pts": "分",
     "left early": "提前退出",
-    "best": "最高"
+    "best": "最高",
+    "Calm Focus": "安静专注",
+    "Mastery Quiz": "掌握测验",
+    "5-ticket flip sprint": "5 题翻卡冲刺",
+    "Simple re-queue (+2 / +5)": "简单重排（+2 / +5）"
   },
   "p": {
     "+{0} for each correct answer in a row after the first. Tops out at +{1} ({2} in a row). A wrong answer resets it.": "第一题之后每连续答对一题 +{0}。最多 +{1}（连续 {2} 题）。答错会重置。",
     "A live room can stay open for {0} days at most. Pick an earlier date.": "直播房间最多开放 {0} 天。请选择更早的日期。",
     "A quiz can contain up to {0} questions.": "一个测验最多可以有 {0} 道题。",
     "Accuracy: {0} of {1} correct · {2}%": "正确率：{1} 题答对 {0} 题 · {2}%",
-    "ADHD Mastery Drill ({0} at a time)": "ADHD 掌握训练（每次 {0} 题）",
-    "ADHD MASTERY DRILL · {0} AT A TIME": "ADHD 掌握训练 · 每次 {0} 题",
     "All {0} questions answered. Answers are shown now.": "全部 {0} 道题已作答。现在显示答案。",
     "All {0} questions mastered!": "全部 {0} 道题已掌握！",
     "All {0} tickets": "全部 {0} 张考签",
@@ -1129,7 +1126,6 @@
     "Soft Lo-fi: warm mellow chords for late-night studying (~{0} KB synth).": "柔和 Lo-fi：适合深夜学习的温暖柔和和弦（约 {0} KB 合成器）。",
     "SPRINT {0}/{1} MASTERED": "冲刺 {0}/{1} 已掌握",
     "SPRINT {0}/{1} · TICKET #{2}": "冲刺 {0}/{1} · 考签 #{2}",
-    "Start ADHD Mastery Drill ({0} at a time)": "开始 ADHD 掌握训练（每次 {0} 题）",
     "Streak {0}": "连胜 {0}",
     "Student-paced rooms, homework and solo play: Review waits for the player's Next. Host-paced room: Review keeps your break setting (or your Next button), Quick moves on after {0} seconds.": "学生自定节奏的房间、作业和个人练习：“讲解”会等待玩家点击“下一步”。主持人控制节奏的房间：“讲解”遵循你的间歇设置（或“下一步”按钮），“快速”在 {0} 秒后继续。",
     "Student-paced: each player moves at their own speed · Power-ups: streak bonus +{0}, boost, shield, speed lock": "学生自定节奏：每位玩家按自己的速度前进 · 道具：连胜奖励 +{0}、加倍、护盾、速度锁定",
@@ -1146,7 +1142,6 @@
     "This leaderboard is gone. Leaderboards are kept for {0} days, and only once a quiz has players.": "这个排行榜已不存在。排行榜仅在测验有玩家时保留 {0} 天。",
     "This quiz is larger than {0} KB. Please split it into smaller files.": "此测验超过 {0} KB。请拆分成更小的文件。",
     "Two options per question, {0} seconds each.": "每题两个选项，各 {0} 秒。",
-    "Uni ticket memorizer: {0}-card ADHD sprints, hints & smart re-queue.": "大学考签记忆器：{0} 张一组的 ADHD 冲刺、提示和智能重排。",
     "We'll bring this back in {0} cards.": "{0} 张卡片后会再出现。",
     "will show on this screen only: this browser cannot offer direct downloads, and the quiz is over {0} KB.": "只会显示在这个屏幕上：此浏览器无法提供直接下载，且测验超过 {0} KB。",
     "Your points: {0}": "你的分数：{0}",
@@ -1187,7 +1182,6 @@
     "{0} tickets left to master. Missed tickets automatically return {1} cards later; shaky ones return {2} cards later.": "还有 {0} 张考签待掌握。答错的考签会在 {1} 张后自动重现；不确定的在 {2} 张后重现。",
     "{0}-bit Chiptune": "{0} 位芯片音乐",
     "{0}-bit Chiptune: retro arcade beeps and arpeggios (~{1} KB synth).": "{0} 位芯片音乐：复古街机音效和琶音（约 {1} KB 合成器）。",
-    "{0}-ticket ADHD sprint": "{0} 张考签的 ADHD 冲刺",
     "{0}-ticket sprint": "{0} 张考签冲刺",
     "{0}/{1} finished": "已完成 {0}/{1}",
     "{0}/{1} mastered": "已掌握 {0}/{1}",
@@ -1221,6 +1215,9 @@
     "Quit this homework? Your {0} points so far will go on the class leaderboard marked \"(left)\", and you cannot play it again.": "退出作业？你的 {0} 分将以“(left)”标记进入班级排行榜，且无法再次作答。",
     "This run: {0} points": "本次：{0} 分",
     "Best: {0} points · {1} runs saved on this device": "最高：{0} 分 · 此设备已保存 {1} 次",
-    "Best: {0} points · {1} run saved on this device": "最高：{0} 分 · 此设备已保存 {1} 次"
+    "Best: {0} points · {1} run saved on this device": "最高：{0} 分 · 此设备已保存 {1} 次",
+    "Mastery Drill ({0} at a time)": "掌握训练（每次 {0} 题）",
+    "MASTERY DRILL · {0} AT A TIME": "掌握训练 · 每次 {0} 题",
+    "Uni ticket memorizer: {0}-card sprints, hints & smart re-queue.": "大学考签记忆器：{0} 张一组的冲刺、提示和智能重排。"
   }
 }

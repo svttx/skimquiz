@@ -86,7 +86,7 @@ function serializeMarkdown(model) {
   const pick = Math.max(0, Math.min(1000, Number.parseInt(model.pick, 10) || 0));
   if (pick && (!design || examPool === 'random')) out += `pick_questions: ${pick}\n`;
   if (model.revealEnd) out += 'reveal_answers: end\n';
-  if (model.adhdMode) out += 'adhd_mode: true\n';
+  if (model.masteryMode) out += 'mastery_mode: true\n';
   if (model.redemption) out += 'redemption: on\n';
   out += gameLines(model.game);
   out += '---\n';
@@ -114,7 +114,7 @@ function plainToMarkdown(source) {
     const start = line.match(/^(?:q(?:uestion)?\s*)?(\d{1,3})\s*[.):\-]\s+(.+)$/i);
     if (start) { current = { prompt: start[2], options: [], answers: [], accepted: [], explanation: '', topic: '' }; questions.push(current); target = 'prompt'; continue; }
     if (!current) {
-      const head = line.match(/^(title|description|time|seconds|seconds_per_question|shuffle|shuffle[ _-]questions|shuffle[ _-]options|shuffle[ _-]variants|countdown|break|animation|design|exam[ _-]minutes|exam[ _-]time|exam[ _-]pool|exam[ _-]mode|exam[ _-]mix|exam[ _-]rule|exam[ _-]lives|exam[ _-]bank[ _-]start|exam[ _-]bank[ _-]bonus|exam[ _-]bank[ _-]penalty|exam[ _-]smart|exam[ _-]ratio|exam[ _-]grading|exam[ _-]points|exam[ _-]partial|exam[ _-]penalty|exam[ _-]pass|exam[ _-]grades|exam[ _-]topics|exam[ _-]confidence(?:[ _-]weights)?|exam[ _-]conf[ _-]weights|exam[ _-]stages|exam[ _-]stage[ _-]lock|adhd[ _-]mode|pick[ _-]questions|pick|reveal[ _-]answers|reveal|streak[ _-]bonus|streak[ _-]cap|power-?ups|power-?up[ _-]uses|boost[ _-]multiplier|after[ _-]answer|points[ _-]correct|points[ _-]speed|points[ _-]wrong|points[ _-]blank|partial[ _-]credit)\s*[:=]\s*(.*)$/i);
+      const head = line.match(/^(title|description|time|seconds|seconds_per_question|shuffle|shuffle[ _-]questions|shuffle[ _-]options|shuffle[ _-]variants|countdown|break|animation|design|exam[ _-]minutes|exam[ _-]time|exam[ _-]pool|exam[ _-]mode|exam[ _-]mix|exam[ _-]rule|exam[ _-]lives|exam[ _-]bank[ _-]start|exam[ _-]bank[ _-]bonus|exam[ _-]bank[ _-]penalty|exam[ _-]smart|exam[ _-]ratio|exam[ _-]grading|exam[ _-]points|exam[ _-]partial|exam[ _-]penalty|exam[ _-]pass|exam[ _-]grades|exam[ _-]topics|exam[ _-]confidence(?:[ _-]weights)?|exam[ _-]conf[ _-]weights|exam[ _-]stages|exam[ _-]stage[ _-]lock|mastery[ _-]mode|adhd[ _-]mode|pick[ _-]questions|pick|reveal[ _-]answers|reveal|streak[ _-]bonus|streak[ _-]cap|power-?ups|power-?up[ _-]uses|boost[ _-]multiplier|after[ _-]answer|points[ _-]correct|points[ _-]speed|points[ _-]wrong|points[ _-]blank|partial[ _-]credit)\s*[:=]\s*(.*)$/i);
       if (!head) continue;
       const key = head[1].toLowerCase().replace(/[\s-]+/g, '_');
       if (key === 'title') meta.title = head[2];
@@ -127,7 +127,7 @@ function plainToMarkdown(source) {
       else if (key === 'exam_mix') meta.examMix = head[2].trim();
       else if (key === 'exam_minutes' || key === 'exam_time') { const value = Number.parseInt(head[2], 10); if (Number.isFinite(value)) meta.examMinutes = value; }
       else if (key.startsWith('exam_')) (meta.ex ||= {})[key === 'exam_confidence_weights' ? 'exam_conf_weights' : key] = head[2].trim();
-      else if (key === 'adhd_mode') meta.adhdMode = /^(yes|true|on|1)$/i.test(head[2].trim());
+      else if (key === 'mastery_mode' || key === 'adhd_mode') meta.masteryMode = /^(yes|true|on|1)$/i.test(head[2].trim());
       else if (key === 'redemption' || key === 'redemption_questions') meta.redemption = /^(yes|true|on|1)$/i.test(head[2].trim());
       else if (key === 'pick_questions' || key === 'pick') { const value = Number.parseInt(head[2], 10); if (Number.isFinite(value)) meta.pick = value; }
       else if (key === 'reveal_answers' || key === 'reveal') meta.revealEnd = /^(end|finish|after|at[ _-]?end)$/i.test(head[2].trim());
@@ -182,7 +182,7 @@ function toPlainText(quiz) {
   }
   if (quiz.pickQuestions && (!quiz.design || quiz.examPool === 'random')) out += `Pick questions: ${quiz.pickQuestions}\n`;
   if (quiz.revealEnd) out += 'Reveal answers: end\n';
-  if (quiz.adhdMode) out += 'ADHD mode: yes\n';
+  if (quiz.masteryMode) out += 'Mastery mode: yes\n';
   if (quiz.redemption) out += 'Redemption: yes\n';
   if (quiz.game?.streak) out += `Streak bonus: ${quiz.game.streak}\nStreak cap: ${quiz.game.cap}\n`;
   if (quiz.game?.powerups.length) out += `Power-ups: ${quiz.game.powerups.join(', ')}\nPower-up uses: ${quiz.game.uses}\nBoost multiplier: ${quiz.game.mult}\n`;
@@ -217,6 +217,16 @@ function downloadExample(kind) {
   link.remove();
   URL.revokeObjectURL(url);
   toast(`Example ${asTxt ? '.txt' : '.md'} file downloaded.`, 'success');
+}
+
+async function downloadSheet() {
+  if (!builderGate()) return;
+  let quiz;
+  try { quiz = parseMarkdownQuiz($('#markdownInput').value); } catch (error) { toast(error.message, 'error'); return; }
+  if (quiz.type !== 'quiz') { toast('Only quizzes can be saved as Excel. Use Download .md.', 'error'); return; }
+  try { await ensureSheets(); } catch (error) { toast(error.message, 'error'); return; }
+  downloadXLSX(currentFileName().replace(/\.md$/, '.xlsx'), quizToSheetRows(quiz), 'Quiz');
+  toast(quiz.questions.some((q) => q.image) ? 'Excel file downloaded. Pictures stay in the .md file only.' : 'Excel file downloaded. Edit it in Excel and import it again any time.', 'success');
 }
 
 function downloadText() {

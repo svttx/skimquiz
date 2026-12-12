@@ -133,7 +133,7 @@ function choiceOk(q, choice) {
   return picked.length === right.length && picked.every((value, index) => value === right[index]);
 }
 const answerText = (q) => (isText(q) ? (q.accepted || []).join(' / ') : correctOf(q).map((index) => q.options[index]).join(', '));
-const answerLineHTML = (q) => `The correct answer${isMulti(q) ? 's are' : ' is'} <strong>${escapeHTML(answerText(q))}</strong>.`;
+const answerLineHTML = (q) => `The correct answer${isMulti(q) ? 's are' : ' is'} <strong>${richText(answerText(q))}</strong>.`;
 // Options that read the same (ignoring case, spacing and end punctuation) cannot be told apart. Returns groups of option indexes, e.g. [[1, 3]].
 const sameOptionKey = (text) => String(text ?? '').toLowerCase().replace(/\s+/g, ' ').replace(/[\s.!?,;:]+$/g, '').trim();
 function duplicateOptions(options) {
@@ -263,8 +263,8 @@ function parseMarkdownQuiz(source) {
     pickQuestions: type === 'quiz' || type === 'passage' ? clampSeconds(metadata.pick_questions, 1000) : 0,
     // 'end': nothing is marked right or wrong until the player has finished every question (live: until the quiz ends).
     revealEnd: /^(end|finish|after|at[ _-]?end)$/i.test(String(metadata.reveal_answers || '').trim()),
-    // ADHD Mastery mode: 5 questions at a time; missed questions return 2 cards later until mastered (solo, homework & live).
-    adhdMode: /^(true|yes|on|1)$/i.test(String(metadata.adhd_mode || '').trim()),
+    // Mastery mode: 5 questions at a time; missed questions return 2 cards later until mastered (solo, homework & live).
+    masteryMode: /^(true|yes|on|1)$/i.test(String(metadata.mastery_mode || metadata.adhd_mode || '').trim()), // adhd_mode: older files
     // Redemption questions: at the end, another try at a few missed questions to win back their points (06-local-play.js, 07c-modes.js).
     redemption: /^(true|yes|on|1)$/i.test(String(metadata.redemption || metadata.redemption_questions || '').trim()),
     game: parseGame(metadata),

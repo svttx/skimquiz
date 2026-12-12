@@ -196,7 +196,7 @@ const STUDY_VIBES = {
   cram: { label: '2 AM Cram', theme: 'midnight', motion: '', sound: 'lofi', comfort: { font: 'sans', text: 'normal', layout: 'list', hideTimer: false } },
   arcade: { label: 'Arcade Classroom', theme: 'playful', motion: 'arcade', sound: 'chiptune', comfort: { font: 'sans', text: 'normal', layout: 'tiles', hideTimer: false } },
   exam: { label: 'Exam Simulator', theme: '', motion: '', sound: 'off', comfort: { font: 'serif', text: 'normal', layout: 'list', hideTimer: false } },
-  adhd: { label: 'ADHD Focus', theme: '', motion: '', sound: 'minimal', comfort: { font: 'wide', text: 'large', layout: 'list', hideTimer: true } },
+  focus: { label: 'Calm Focus', theme: '', motion: '', sound: 'minimal', comfort: { font: 'wide', text: 'large', layout: 'list', hideTimer: true } },
 };
 async function applyStudyVibe(key) {
   const vibe = STUDY_VIBES[key];

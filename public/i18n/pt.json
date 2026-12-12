@@ -1,5 +1,5 @@
 {
-  "v": 12,
+  "v": 16,
   "lang": "pt",
   "dir": "ltr",
   "t": {
@@ -31,7 +31,6 @@
     "Add to quiz file": "Adicionar ao arquivo do quiz",
     "Added to the quiz file.": "Adicionado ao arquivo do quiz.",
     "Added to the quiz.": "Adicionado ao quiz.",
-    "ADHD Focus": "Foco TDAH",
     "Advanced": "Avançado",
     "Advanced settings": "Configurações avançadas",
     "AFTER": "DEPOIS",
@@ -936,7 +935,6 @@
     "Classroom & Files": "Sala de aula e arquivos",
     "Uni Ticket Defense": "Defesa de pontos da faculdade",
     "Write-your-answer uni exam mode: offline smart key-point grader, step-order check, Cloze & FSRS.": "Modo de exame escrito: corretor offline por pontos-chave, ordem das etapas, lacunas e FSRS.",
-    "ADHD Mastery mode (5 at a time; missed questions return until mastered — works locally, as homework & live)": "Modo domínio TDAH (5 por vez; erros voltam até dominar — local, tarefa e ao vivo)",
     "Exam question selection": "Seleção de perguntas do exame",
     "Precise (by answer count)": "Preciso (por nº de respostas)",
     "Random from pool": "Aleatório do banco",
@@ -978,10 +976,8 @@
     "Uni Ticket Defense (Write & Check)": "Defesa de pontos (Escrever e verificar)",
     "Fill-in-the-Blanks (Auto Cloze)": "Preencher lacunas (Cloze auto)",
     "Oral Exam Draw (3 min prep)": "Sortear ponto (3 min prep.)",
-    "5-ticket ADHD flip sprint": "Sprint TDAH de 5 pontos",
     "10-ticket flip sprint": "Sprint de 10 pontos",
     "Memory scheduler": "Agendador de memória",
-    "Simple ADHD re-queue (+2 / +5)": "Repetição TDAH simples (+2 / +5)",
     "FSRS Spaced Repetition (Exam-date aware)": "Repetição espaçada FSRS (por data do exame)",
     "Exam in (days, 0 = today)": "Exame em (dias, 0 = hoje)",
     "Check my answer": "Verificar resposta",
@@ -1032,7 +1028,6 @@
     "Homework and leaderboard details deleted.": "Tarefa e placar excluídos.",
     "Live session stopped and details deleted.": "Sessão parada e detalhes excluídos.",
     "Live session closed and details deleted.": "Sessão fechada e detalhes excluídos.",
-    "ADHD Quiz": "Quiz TDAH",
     "Draft": "Rascunho",
     "Write & Check": "Escrever e verificar",
     "Random": "Aleatório",
@@ -1061,15 +1056,17 @@
     "Your best:": "Sua melhor pontuação:",
     "pts": "pts",
     "left early": "saiu antes",
-    "best": "melhor"
+    "best": "melhor",
+    "Calm Focus": "Foco calmo",
+    "Mastery Quiz": "Quiz de domínio",
+    "5-ticket flip sprint": "Sprint de 5 pontos",
+    "Simple re-queue (+2 / +5)": "Repetição simples (+2 / +5)"
   },
   "p": {
     "+{0} for each correct answer in a row after the first. Tops out at +{1} ({2} in a row). A wrong answer resets it.": "+{0} para cada resposta certa seguida após a primeira. Chega no máximo a +{1} ({2} seguidas). Uma resposta errada zera a sequência.",
     "A live room can stay open for {0} days at most. Pick an earlier date.": "Uma sala ao vivo pode ficar aberta por no máximo {0} dias. Escolha uma data mais próxima.",
     "A quiz can contain up to {0} questions.": "Um quiz pode ter até {0} perguntas.",
     "Accuracy: {0} of {1} correct · {2}%": "Precisão: {0} de {1} certas · {2}%",
-    "ADHD Mastery Drill ({0} at a time)": "Treino TDAH ({0} por vez)",
-    "ADHD MASTERY DRILL · {0} AT A TIME": "TREINO TDAH · {0} POR VEZ",
     "All {0} questions answered. Answers are shown now.": "Todas as {0} perguntas respondidas. As respostas aparecem agora.",
     "All {0} questions mastered!": "Todas as {0} perguntas dominadas!",
     "All {0} tickets": "Todos os {0} pontos",
@@ -1129,7 +1126,6 @@
     "Soft Lo-fi: warm mellow chords for late-night studying (~{0} KB synth).": "Lo-fi suave: acordes quentes e tranquilos para estudar à noite (~{0} KB de sintetizador).",
     "SPRINT {0}/{1} MASTERED": "SPRINT {0}/{1} DOMINADOS",
     "SPRINT {0}/{1} · TICKET #{2}": "SPRINT {0}/{1} · PONTO Nº {2}",
-    "Start ADHD Mastery Drill ({0} at a time)": "Começar treino TDAH ({0} por vez)",
     "Streak {0}": "Sequência {0}",
     "Student-paced rooms, homework and solo play: Review waits for the player's Next. Host-paced room: Review keeps your break setting (or your Next button), Quick moves on after {0} seconds.": "Salas no próprio ritmo, tarefas e jogo individual: a Revisão espera o Próximo do jogador. Sala no ritmo do anfitrião: a Revisão segue sua pausa (ou seu botão Próximo), o Rápido avança após {0} segundos.",
     "Student-paced: each player moves at their own speed · Power-ups: streak bonus +{0}, boost, shield, speed lock": "No próprio ritmo: cada jogador avança na sua velocidade · Power-ups: bônus de sequência +{0}, turbo, escudo, trava de velocidade",
@@ -1146,7 +1142,6 @@
     "This leaderboard is gone. Leaderboards are kept for {0} days, and only once a quiz has players.": "Este ranking não existe mais. Os rankings ficam guardados por {0} dias, e só quando o quiz teve jogadores.",
     "This quiz is larger than {0} KB. Please split it into smaller files.": "Este quiz passa de {0} KB. Divida em arquivos menores.",
     "Two options per question, {0} seconds each.": "Duas opções por pergunta, {0} segundos cada.",
-    "Uni ticket memorizer: {0}-card ADHD sprints, hints & smart re-queue.": "Memorizador de pontos: sprints TDAH de {0} cartões, dicas e repetição inteligente.",
     "We'll bring this back in {0} cards.": "Isso volta daqui a {0} cartões.",
     "will show on this screen only: this browser cannot offer direct downloads, and the quiz is over {0} KB.": "só aparecerão nesta tela: este navegador não oferece downloads diretos e o quiz passa de {0} KB.",
     "Your points: {0}": "Seus pontos: {0}",
@@ -1187,7 +1182,6 @@
     "{0} tickets left to master. Missed tickets automatically return {1} cards later; shaky ones return {2} cards later.": "Faltam {0} pontos para dominar. Os errados voltam automaticamente {1} cartões depois; os inseguros, {2} cartões depois.",
     "{0}-bit Chiptune": "Chiptune de {0} bits",
     "{0}-bit Chiptune: retro arcade beeps and arpeggios (~{1} KB synth).": "Chiptune de {0} bits: bipes de fliperama retrô e arpejos (~{1} KB de sintetizador).",
-    "{0}-ticket ADHD sprint": "Sprint TDAH de {0} pontos",
     "{0}-ticket sprint": "Sprint de {0} pontos",
     "{0}/{1} finished": "{0}/{1} concluíram",
     "{0}/{1} mastered": "{0}/{1} dominados",
@@ -1221,6 +1215,9 @@
     "Quit this homework? Your {0} points so far will go on the class leaderboard marked \"(left)\", and you cannot play it again.": "Sair da tarefa? Seus {0} pontos irão para o ranking da turma marcados com \"(left)\" e você não poderá jogar de novo.",
     "This run: {0} points": "Esta tentativa: {0} pontos",
     "Best: {0} points · {1} runs saved on this device": "Melhor: {0} pontos · {1} tentativas salvas neste dispositivo",
-    "Best: {0} points · {1} run saved on this device": "Melhor: {0} pontos · {1} tentativa salva neste dispositivo"
+    "Best: {0} points · {1} run saved on this device": "Melhor: {0} pontos · {1} tentativa salva neste dispositivo",
+    "Mastery Drill ({0} at a time)": "Treino de domínio ({0} por vez)",
+    "MASTERY DRILL · {0} AT A TIME": "TREINO DE DOMÍNIO · {0} POR VEZ",
+    "Uni ticket memorizer: {0}-card sprints, hints & smart re-queue.": "Memorizador de pontos: sprints de {0} cartões, dicas e repetição inteligente."
   }
 }

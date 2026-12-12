@@ -1,11 +1,11 @@
 /*! SkimQuiz | Copyright (C) 2026 svttx (https://github.com/svttx) | AGPL-3.0-only with an attribution term: keep the credit. See LICENSE and NOTICE. */
 'use strict';
 
-/* 100% client-side ADHD Mastery Drill & Uni Exam Ticket Memorizer (zero server requests, zero API keys, zero Cloudflare load).
+/* 100% client-side Mastery Drill & Uni Exam Ticket Memorizer (zero server requests, zero API keys, zero Cloudflare load).
    - Exam Tickets: 5/10-card micro-sprints, Classic flip OR optional Smart Write & Check (5-layer local NLP grader: EN/RU stemming,
      Damerau-Levenshtein + trigram fuzzy matching, deck IDF weighting, anchor-by-anchor coverage & step-order check, 1-tap override,
-     optional browser voice dictation) OR Auto Fill-in-the-Blanks (Cloze), plus Simple ADHD re-queue OR FSRS Exam-Date Scheduler.
-   - ADHD Mastery Drill: works on any normal quiz in 5-question micro-sprints; missed questions re-enter
+     optional browser voice dictation) OR Auto Fill-in-the-Blanks (Cloze), plus Simple re-queue OR FSRS Exam-Date Scheduler.
+   - Mastery Drill: works on any normal quiz in 5-question micro-sprints; missed questions re-enter
      2 cards later and must be answered correctly twice to graduate. */
 
 const MASTERY_PREFIX = 'skimquiz-mastery-';
@@ -401,7 +401,7 @@ function renderTicketsView() {
         <button class="button" id="tkExamSim">Oral Exam Draw (3 min prep)</button>
       </div>
       <div class="actions" style="margin-top:8px">
-        <button class="button" data-tk-sprint="5">5-ticket ADHD flip sprint</button>
+        <button class="button" data-tk-sprint="5">5-ticket flip sprint</button>
         <button class="button" data-tk-sprint="10">10-ticket flip sprint</button>
         <button class="button" data-tk-sprint="0">All ${weakCount || total} tickets</button>
       </div>
@@ -409,7 +409,7 @@ function renderTicketsView() {
         <div>
           <label class="field" for="tkSchedMode" style="margin-top:0">Memory scheduler</label>
           <select id="tkSchedMode" style="width:100%">
-            <option value="simple"${run.scheduler === 'simple' ? ' selected' : ''}>Simple ADHD re-queue (+2 / +5)</option>
+            <option value="simple"${run.scheduler === 'simple' ? ' selected' : ''}>Simple re-queue (+2 / +5)</option>
             <option value="fsrs"${run.scheduler === 'fsrs' ? ' selected' : ''}>FSRS Spaced Repetition (Exam-date aware)</option>
           </select>
         </div>
@@ -653,8 +653,8 @@ function renderTicketsView() {
   }));
 }
 
-/* ==================== 2. ADHD MASTERY DRILL (ANY QUIZ, 5 AT A TIME) ==================== */
-function startAdhdDrill(quizOrRecord) {
+/* ==================== 2. MASTERY DRILL (ANY QUIZ, 5 AT A TIME) ==================== */
+function startMasteryDrill(quizOrRecord) {
   stopLocalTimer();
   let quiz;
   try { quiz = typeof quizOrRecord.raw === 'string' ? parseMarkdownQuiz(quizOrRecord.raw) : quizOrRecord; }
@@ -679,7 +679,7 @@ function startAdhdDrill(quizOrRecord) {
     current: null,
   };
   setView('play');
-  $('#playModeLabel').textContent = 'ADHD MASTERY DRILL · 5 AT A TIME';
+  $('#playModeLabel').textContent = 'MASTERY DRILL · 5 AT A TIME';
   loadNextDrillChunk(state.localRun);
 }
 
@@ -721,10 +721,10 @@ function renderDrillQuestion() {
     <div class="play-progress-row"><span>SPRINT ${run.chunkMastered}/${run.chunkTotal} MASTERED${retryBadge}</span><span>${run.totalMastered}/${run.all.length} TOTAL</span></div>
     <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
     ${passageFoldHTML(run.quiz)}
-    <h2 class="play-question">${escapeHTML(question.prompt)}</h2>
+    <h2 class="play-question">${richText(question.prompt)}</h2>
     ${mediaHTML(question.image)}
     ${question.multi ? '<div class="multi-hint" id="multiHint">Select all that apply</div>' : ''}
-    ${isText(question) ? typedInputHTML('drillTyped') : `<div class="play-options${question.options.length > 6 ? ' dense' : ''}">${question.options.map((option, index) => `<button class="play-option" data-drill-option="${index}"${question.multi ? ' aria-pressed="false"' : ''}><span class="option-letter">${String.fromCharCode(65 + index)}</span><span class="play-option-copy">${escapeHTML(option)}</span></button>`).join('')}</div>`}
+    ${isText(question) ? typedInputHTML('drillTyped') : `<div class="play-options${question.options.length > 6 ? ' dense' : ''}">${question.options.map((option, index) => `<button class="play-option" data-drill-option="${index}"${question.multi ? ' aria-pressed="false"' : ''}><span class="option-letter">${String.fromCharCode(65 + index)}</span><span class="play-option-copy">${richText(option)}</span></button>`).join('')}</div>`}
     <div id="drillFeedback"></div>
     <div class="play-bottom"><span class="timer-chip">∞ No timer · Focus mode</span><button class="button button-primary" id="drillContinue" disabled>Check answer</button></div>
   </div>`;
@@ -769,7 +769,7 @@ function renderDrillQuestion() {
       b.classList.toggle('incorrect', choiceList(run.selected).includes(o) && !correctOf(question).includes(o));
     });
     const fb = $('#drillFeedback');
-    const exp = question.explanation ? ` ${escapeHTML(question.explanation)}` : '';
+    const exp = question.explanation ? ` ${richText(question.explanation)}` : '';
     if (ok) {
       item.hits += 1;
       if (item.hits >= item.need) {
@@ -809,6 +809,6 @@ function renderDrillComplete(run) {
     </div>`}
   </div>`;
   if (run.homework) { homeworkFinish(run); return; }
-  $('#drillAgain')?.addEventListener('click', () => startAdhdDrill(run.quiz));
+  $('#drillAgain')?.addEventListener('click', () => startMasteryDrill(run.quiz));
   $('#drillDone')?.addEventListener('click', () => { state.localRun = null; setView('dashboard'); });
 }

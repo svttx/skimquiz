@@ -178,18 +178,72 @@ function startLocalQuiz(quizOrRecord, opts = {}) {
   if (quiz.type === 'lesson') return startLocalLesson(quiz);
   if (quiz.type === 'flashcards') return startLocalCards(quiz);
   if (quiz.type === 'tickets') return startLocalTickets(quiz);
-  if ((quiz.type === 'quiz' || quiz.type === 'passage') && quiz.adhdMode && typeof startAdhdDrill === 'function') return startAdhdDrill(quiz);
-  const questions = prepareQuizQuestions(quiz);
+  if ((quiz.type === 'quiz' || quiz.type === 'passage') && quiz.masteryMode && typeof startMasteryDrill === 'function') return startMasteryDrill(quiz);
+  const resume = opts.resume && localResumable(quiz) ? opts.resume : null;
+  const questions = (resume && resumeQuestions(quiz, resume)) || prepareQuizQuestions(quiz);
   // A quiz with an exam design plays in exam mode (06d-exam.js); every other quiz uses the normal game screen.
   if (quiz.type === 'quiz' && quiz.design && typeof startExam === 'function') return startExam(quiz, questions);
   delete document.documentElement.dataset.quizDesign;
   const run = { quiz, questions, index: 0, score: 0, correct: 0, answered: 0, selected: null, locked: false, remaining: quiz.secondsPerQuestion, startedAt: Date.now(), game: quiz.revealEnd ? parseGame({}) : (quiz.game || parseGame({})), armed: {}, log: [] };
   run.ps = newPlayState(run.game);
+  if (resume && questions.resumed) {
+    const at = Math.max(0, Math.min(questions.length, Number(resume.i) || 0));
+    Object.assign(run, { index: at, score: Math.max(0, Number(resume.s) || 0), correct: Math.max(0, Number(resume.c) || 0), log: Array.isArray(resume.l) ? resume.l.slice(0, at) : [], resumed: true });
+    if (resume.ps && typeof resume.ps === 'object') run.ps = { ...run.ps, ...resume.ps };
+    if (Number.isFinite(resume.rem) && resume.rem > 0 && quiz.secondsPerQuestion > 0) run.resumeRemaining = Math.max(5, Math.min(quiz.secondsPerQuestion, Math.round(resume.rem)));
+  }
   state.localRun = run;
   setView('play');
   useQuizAnimation(quiz.animation);
   $('#playModeLabel').textContent = quiz.type === 'passage' ? 'READING PASSAGE' : 'LOCAL PRACTICE';
   if (quiz.type === 'passage') renderLocalPassage(); else renderLocalQuestion();
+}
+
+/* ---------- Saved progress (homework): a run that survives a closed tab, a dead battery or a lost connection ----------
+   localProgress() describes a run in a few numbers: question order (original indexes), the order of each question's options when
+   they were shuffled, the answers so far, points and the time left. js/08b-homework.js keeps it on the device and, for class-list
+   homework, sealed on the server; startLocalQuiz(..., { resume }) rebuilds the same run from it. Plain quizzes only: exam designs
+   and Mastery Drill have their own flow. Redemption questions at the end are not saved (they are a bonus round). */
+const localResumable = (quiz) => quiz.type === 'quiz' && !quiz.design && !quiz.masteryMode;
+function localProgress(run) {
+  const count = run.redeem ? run.redeem.from : run.questions.length;
+  const list = run.questions.slice(0, count);
+  const next = Math.min(count, run.locked ? run.index + 1 : run.index);
+  const base = run.quiz.questions;
+  return {
+    v: 1,
+    o: list.map((q) => q.orig),
+    x: run.quiz.shuffleOptions ? list.map((q) => (isText(q) ? 0 : q.options.map((option) => base[q.orig].options.indexOf(option)))) : 0,
+    i: next,
+    l: run.log.slice(0, next).map((v) => (v === undefined ? null : v)),
+    s: run.score,
+    c: run.correct,
+    ps: run.ps,
+    rem: !run.locked && run.index < count && run.quiz.secondsPerQuestion > 0 ? run.remaining : 0,
+    t: Date.now(),
+  };
+}
+function resumeQuestions(quiz, p) {
+  const base = quiz.questions;
+  if (!Array.isArray(p?.o) || !p.o.length || p.o.some((n) => !Number.isInteger(n) || n < 0 || n >= base.length) || new Set(p.o).size !== p.o.length) return null;
+  const list = p.o.map((orig, at) => {
+    const q = base[orig];
+    if (isText(q)) return { kind: 'text', prompt: q.prompt, options: [], accepted: [...q.accepted], correctIndex: -1, correctIndexes: [], multi: false, explanation: q.explanation, topic: q.topic || '', image: q.image, orig };
+    const perm = Array.isArray(p.x) && Array.isArray(p.x[at]) && p.x[at].length === q.options.length && new Set(p.x[at]).size === q.options.length && p.x[at].every((n) => Number.isInteger(n) && n >= 0 && n < q.options.length) ? p.x[at] : q.options.map((_, i) => i);
+    const right = correctOf(q);
+    const keys = perm.map((from, index) => (right.includes(from) ? index : -1)).filter((index) => index >= 0);
+    return { prompt: q.prompt, options: perm.map((from) => q.options[from]), correctIndex: keys[0], correctIndexes: keys, multi: keys.length > 1, explanation: q.explanation, topic: q.topic || '', image: q.image, orig };
+  });
+  list.resumed = true;
+  return list;
+}
+function localCheckpoint(run) {
+  if (run.homework && typeof hwProgressSave === 'function' && localResumable(run.quiz) && !(run.redeem && run.index >= run.redeem.from)) hwProgressSave(run);
+}
+// "My mistakes" (js/06e-mistakes.js): a wrong answer is kept on this device, only when the right answer is already on screen.
+function localRememberMistake(run, question, ok) {
+  if (typeof mistakesRecord !== 'function' || run.quiz.revealEnd || run.homework?.graded) return;
+  mistakesRecord(run.quiz, question, ok);
 }
 
 function stopLocalTimer() {
@@ -214,7 +268,8 @@ function renderLocalQuestion() {
   run.selected = null;
   run.locked = false;
   run.answered = 0;
-  run.remaining = run.quiz.secondsPerQuestion;
+  run.remaining = run.resumeRemaining || run.quiz.secondsPerQuestion; // after a resume, the time that was left on this question
+  run.resumeRemaining = 0;
   run.armed = {};
   run.qStart = Date.now();
   const question = run.questions[run.index];
@@ -224,10 +279,10 @@ function renderLocalQuestion() {
     <div class="progress-track"><div class="progress-fill" style="width:${progress}%"></div></div>
     ${gameUsed(run.game) ? gameHeadHTML(run.game, run.ps, null) : ''}
     ${passageFoldHTML(run.quiz)}
-    <h2 class="play-question">${escapeHTML(question.prompt)}</h2>
+    <h2 class="play-question">${richText(question.prompt)}</h2>
     ${mediaHTML(question.image)}
     ${question.multi ? '<div class="multi-hint" id="multiHint">Select all that apply</div>' : ''}
-    ${isText(question) ? typedInputHTML('localTyped') : `<div class="play-options${question.options.length > 6 ? ' dense' : ''}">${question.options.map((option, index) => `<button class="play-option" data-local-option="${index}"${question.multi ? ' aria-pressed="false"' : ''}><span class="option-letter">${String.fromCharCode(65 + index)}</span><span class="play-option-copy">${escapeHTML(option)}</span></button>`).join('')}</div>`}
+    ${isText(question) ? typedInputHTML('localTyped') : `<div class="play-options${question.options.length > 6 ? ' dense' : ''}">${question.options.map((option, index) => `<button class="play-option" data-local-option="${index}"${question.multi ? ' aria-pressed="false"' : ''}><span class="option-letter">${String.fromCharCode(65 + index)}</span><span class="play-option-copy">${richText(option)}</span></button>`).join('')}</div>`}
     ${gameSlotsHTML(run.game)}<div id="localFeedback"></div>
     <div class="play-bottom"><span class="timer-chip" id="localTimer">${run.quiz.secondsPerQuestion ? `◷ ${run.remaining}s remaining` : '∞ No time limit'}</span><button class="button button-primary" id="localContinue" disabled>Submit answer</button></div>
   </div>`;
@@ -242,7 +297,7 @@ function renderLocalQuestion() {
   if (gameUsed(run.game)) mountGameControls(run.game, run.ps, run.armed, run.quiz.secondsPerQuestion > 0, () => run.locked);
   hydrateMedia($('#playStage'));
   if (run.quiz.secondsPerQuestion > 0) {
-    const endAt = Date.now() + run.quiz.secondsPerQuestion * 1000;
+    const endAt = Date.now() + run.remaining * 1000;
     const timer = $('#localTimer');
     tickSeconds(state, 'localTimer', endAt, (seconds) => {
       if (state.localRun !== run) return false;
@@ -296,6 +351,7 @@ function submitLocalAnswer(timedOut = false) {
     run.score = addPoints(run.score, scoreThis(plainGame(run.quiz.game)).gained);
     if (isCorrect) run.correct += 1;
     run.answered += 1;
+    localCheckpoint(run);
     run.index += 1;
     renderLocalQuestion();
     return;
@@ -307,6 +363,8 @@ function submitLocalAnswer(timedOut = false) {
   run.score = addPoints(run.score, plain.gained);
   if (redeem) { if (isCorrect) { run.redeem.won += 1; run.redeem.points += plain.gained; } }
   else { if (isCorrect) run.correct += 1; run.answered += 1; }
+  localCheckpoint(run);
+  if (!redeem) localRememberMistake(run, question, isCorrect);
   sqResultSound(isCorrect);
   $$('[data-local-option]').forEach((button) => {
     const optionIndex = Number(button.dataset.localOption);
@@ -315,7 +373,7 @@ function submitLocalAnswer(timedOut = false) {
     button.classList.toggle('incorrect', choiceList(run.selected).includes(optionIndex) && !correctOf(question).includes(optionIndex));
   });
   const feedback = $('#localFeedback');
-  const explanation = question.explanation ? ` ${escapeHTML(question.explanation)}` : '';
+  const explanation = question.explanation ? ` ${richText(question.explanation)}` : '';
   feedback.className = `answer-feedback ${isCorrect ? 'good' : 'bad'}`;
   const pointsNote = plain.gained ? ` ${fmtPts(plain.gained)} points.` : '';
   feedback.innerHTML = timedOut ? `Time is up.${pointsNote} ${answerLineHTML(question)}${explanation}` : isCorrect ? `Correct!${pointsNote}${explanation}` : `${plain.partial ? 'Partly right.' : 'Not quite.'}${pointsNote} ${answerLineHTML(question)}${explanation}`;
@@ -343,6 +401,8 @@ function finishLocalGameAnswer(run, question, ok) {
   sqResultSound(ok, r.streak);
   if (ok) run.correct += 1;
   run.answered += 1;
+  localCheckpoint(run);
+  localRememberMistake(run, question, ok);
   const advance = () => { if (state.localRun !== run) return; run.index += 1; renderLocalQuestion(); };
   const last = run.index === run.questions.length - 1;
   const view = { who: 'LOCAL PRACTICE', qn: run.index + 1, total: run.questions.length, prompt: question.prompt, options: question.options, accepted: isText(question) ? question.accepted : undefined, correctIndex: question.correctIndex, correct: correctOf(question), picked: run.selected, answered, explanation: question.explanation, r, game: run.game, score: run.score, next: { id: 'localNextButton', label: last ? 'See results' : 'Next question →' } };
@@ -389,15 +449,19 @@ function renderLocalResults() {
   if (run.homework?.graded) { homeworkFinishGraded(run); return; } // the server marks it (08b-homework.js)
   const percent = Math.round((run.correct / run.questions.length) * 100);
   sqSound('finish');
+  // "Answers at the end": the right answers appear only now, so this is when the wrong ones are kept for "My mistakes".
+  if (run.quiz.revealEnd && typeof mistakesRecord === 'function') run.questions.forEach((question, index) => mistakesRecord(run.quiz, question, choiceOk(question, run.log[index] ?? null)));
+  const mistakesLeft = typeof mistakesAll === 'function' ? mistakesAll().length : 0;
   $('#playStage').innerHTML = `<div class="play-card result-hero">
     <div class="result-score">${percent}%</div>
     <h2>${percent >= 80 ? 'Great sprint!' : percent >= 50 ? 'Nice run!' : 'Good practice.'}</h2>
     <p>You finished <strong>${escapeHTML(run.quiz.title)}</strong>.</p>
     <div class="result-stats"><div class="result-stat"><strong>${run.correct}/${run.questions.length}</strong><span>Correct answers</span></div><div class="result-stat"><strong>${run.score.toLocaleString()}</strong><span>Points earned</span></div>${run.redeem ? `<div class="result-stat"><strong>${run.redeem.won}/${run.redeem.count}</strong><span>Redeemed (+${run.redeem.points.toLocaleString()})</span></div>` : ''}</div>
     ${run.quiz.revealEnd ? localReviewHTML(run) : ''}
-    <div class="actions" style="justify-content:center">${run.homework ? '' : '<button class="button" id="localDrillBtn">ADHD Mastery Drill (5 at a time)</button>'}<button class="button button-primary" id="finishLocalButton">Back to dashboard</button></div>
+    <div class="actions" style="justify-content:center">${run.homework || run.quiz.mistakes ? '' : '<button class="button" id="localDrillBtn">Mastery Drill (5 at a time)</button>'}${mistakesLeft && !run.homework ? `<button class="button" id="localMistakesBtn">${run.quiz.mistakes ? `${mistakesLeft} still to learn` : `My mistakes (${mistakesLeft})`}</button>` : ''}<button class="button button-primary" id="finishLocalButton">Back to dashboard</button></div>
   </div>`;
-  $('#localDrillBtn')?.addEventListener('click', () => startAdhdDrill(run.quiz));
+  $('#localDrillBtn')?.addEventListener('click', () => startMasteryDrill(run.quiz));
+  $('#localMistakesBtn')?.addEventListener('click', () => { state.localRun = null; setView('mistakes'); });
   $('#finishLocalButton').addEventListener('click', () => { state.localRun = null; setView('dashboard'); });
   if (run.homework) homeworkFinish(run);
 }

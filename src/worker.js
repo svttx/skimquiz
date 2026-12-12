@@ -26,14 +26,17 @@ const HW_PUT_MAX = 600_000; // characters of a homework registration (the answer
 // spaces around = + * / ^ < > are ignored. Same function in public/js/01-core.js, src/worker.js and lan-hub.mjs.
 const TYPED_LOOKALIKE = { a: 'а', c: 'с', e: 'е', o: 'о', p: 'р', x: 'х', y: 'у', k: 'к', m: 'м', h: 'н', t: 'т', b: 'в', i: 'и', 'ә': 'а', 'ғ': 'г', 'қ': 'к', 'ң': 'н', 'ө': 'о', 'ұ': 'у', 'ү': 'у', 'һ': 'х', 'і': 'и', 'ё': 'е' };
 function normText(value) {
-  let s = String(value == null ? '' : value).normalize('NFKD').toLowerCase();
+  // ≠ (and !=) is kept apart first: NFKD would split it into = and a slash mark that is then dropped, making x ≠ y equal x = y.
+  let s = String(value == null ? '' : value).replace(/!=|\u2260/g, '\u0002').normalize('NFKD').toLowerCase();
   s = s.replace(/[̀-̅̇-ͯـً-ْ]/g, '').normalize('NFC'); // accents and Arabic vowel marks; й keeps its breve
   s = s.replace(/(\d)[,.](\d)/g, '$1\u0001$2'); // a decimal comma or point is the same
+  // Formula marks are invisible: H_2O, H_{2}O, H₂O and H2O match, so do x^2, x² and x2; ->, <=, >= match →, ≤, ≥.
+  s = s.replace(/[_^]\{([^{}]{0,20})\}/g, '$1').replace(/_(?=[\da-z+-])/g, '').replace(/\^/g, '').replace(/->/g, '→').replace(/<=/g, '≤').replace(/>=/g, '≥');
   s = s.replace(/["'`´‘’“”«»„‚(){}[\]!?¡¿;:…,.]/g, ' ').replace(/\u0001/g, '.');
   s = s.replace(/[‐‑‒–—―−]/g, '-').replace(/-(?!\d)/g, ' '); // a dash between words is a space; a minus before a number stays
-  s = s.replace(/\s*([=+*/^<>×÷])\s*/g, '$1');
+  s = s.replace(/\s*([=+*/^<>×÷→≤≥\u0002])\s*/g, '$1');
   s = Array.from(s, (ch) => TYPED_LOOKALIKE[ch] || ch).join('');
-  return s.replace(/\s+/g, ' ').trim().slice(0, 160);
+  return s.replace(/\u0002/g, '≠').replace(/\s+/g, ' ').trim().slice(0, 160);
 }
 
 // Class list for one homework: {studentId: SHA-256("homeworkId:studentId:CODE")}. Names never reach the server.
@@ -108,6 +111,8 @@ function gradeAnswers(key, answers) {
 // The teacher sees a random device tag per student and flags; nothing about the device itself (no fingerprint, no address) is kept.
 const DEVICE_CHALLENGE_MS = 8 * 3600 * 1000;
 const FLAGS_MAX = 200;
+const PROGRESS_MAX = 24000; // characters of one student's sealed progress
+const HW_OPEN_EARLY_MS = 60 * 1000; // clocks differ a little
 const b64bytes = (text) => Uint8Array.from(atob(String(text).replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 const devicePubOk = (pub) => typeof pub === 'string' && /^[A-Za-z0-9+/_-]{86,90}={0,2}$/.test(pub);
 const deviceTag = async (pub) => (await sha256(`device:${pub}`)).slice(0, 6).toUpperCase();
@@ -193,6 +198,7 @@ const SHARE_META_MAX = 2000;
 const SHARE_KEEP_MS = 30 * 24 * 3600 * 1000; // shared quizzes expire automatically after 30 days
 const SHARE_TOTAL_DEFAULT_MB = 4096; // all shares together (env SHARE_TOTAL_MB overrides); leaves room under the 5 GB free allowance
 const GALLERY_PAGE = 30;
+const GALLERY_MAX = 5000; // newest gallery entries kept listed; older shares still open by their link until they expire
 const REPORT_HIDE = 3; // a gallery entry reported from this many different networks is hidden until the owner of the server looks at it
 const shareId = () => Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
 const clip = (value, max) => String(value ?? '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, max);
@@ -333,6 +339,8 @@ export class ShareBox extends DurableObject {
   galleryTable() {
     this.ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS entries (id TEXT PRIMARY KEY, at INTEGER NOT NULL, subject TEXT, level TEXT, hay TEXT, data TEXT NOT NULL)`);
     this.ctx.storage.sql.exec('CREATE INDEX IF NOT EXISTS entries_at ON entries (at DESC, id DESC)');
+    // Sorting by quiz length reads this index instead of every row (the expression must match the ORDER BY in /list exactly).
+    this.ctx.storage.sql.exec("CREATE INDEX IF NOT EXISTS entries_cnt ON entries (CAST(json_extract(data, '$.count') AS INTEGER), at DESC, id DESC)");
     this.ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS reports (id TEXT NOT NULL, who TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (id, who))');
   }
   // Removes this share everywhere: its bytes, its gallery entry and its share of the usage counter.
@@ -403,6 +411,8 @@ export class ShareBox extends DurableObject {
         const entry = await request.json();
         const { id, at, subject, level } = entry;
         storage.sql.exec('INSERT OR REPLACE INTO entries (id, at, subject, level, hay, data) VALUES (?, ?, ?, ?, ?, ?)', id, at, subject, level, `${entry.title} ${entry.description}`.toLowerCase(), JSON.stringify(entry));
+        // A very big gallery would make every search slower: only the newest GALLERY_MAX entries stay listed.
+        if (Math.random() < 0.05) storage.sql.exec(`DELETE FROM entries WHERE id IN (SELECT id FROM entries ORDER BY at DESC, id DESC LIMIT -1 OFFSET ${GALLERY_MAX})`);
         return json({ ok: true });
       }
       case '/remove': {
@@ -731,7 +741,7 @@ export class Hub extends DurableObject {
       if (roster && d.rv === 2) roster = Object.fromEntries(await Promise.all(Object.entries(roster).map(async ([id, ck]) => [id, await codeSeal(this.env, ck)])));
       const key = cleanAnswerKey(d.key);
       if (d.key && !key) return json({ error: 'Bad answer key' }, 400);
-      const next = { del: d.del, due: Math.round(d.due), practice: d.practice === true, proof: isHex64(d.proof) ? d.proof : '', n: Math.max(0, Math.min(200, Number.parseInt(d.n, 10) || 0)), ...(roster ? { roster } : {}), ...(key ? { key } : {}), ...(roster && d.lock === true ? { lock: true } : {}) };
+      const next = { del: d.del, due: Math.round(d.due), open: Number.isFinite(d.open) && d.open > now - 86400000 && d.open < d.due - 60000 ? Math.round(d.open) : 0, practice: d.practice === true, proof: isHex64(d.proof) ? d.proof : '', n: Math.max(0, Math.min(200, Number.parseInt(d.n, 10) || 0)), ...(roster ? { roster } : {}), ...(key ? { key } : {}), ...(roster && d.lock === true ? { lock: true } : {}) };
       await this.sput('cfg', next);
       const keep = next.due + HW_KEEP_AFTER_DUE_MS;
       await storage.put('boardUntil', keep);
@@ -805,8 +815,21 @@ export class Hub extends DurableObject {
     if (cfg) {
       if (Date.now() > cfg.due + HW_GRACE_MS) return json({ error: 'This homework is closed.' }, 403);
       if (cfg.proof && !safeEqual(await sha256(String(d.p || '')), cfg.proof)) return json({ error: 'Open the homework link from your teacher.' }, 403);
+      if (cfg.open && Date.now() < cfg.open - HW_OPEN_EARLY_MS) return json({ error: 'This homework has not opened yet.', opens: cfg.open }, 403);
     }
     const found = rows.find((row) => row.k === k);
+    // Progress during a run (class-list students): a sealed, compressed blob made in the student's browser with a key the server
+    // never sees, so a dropped connection or a closed tab loses nothing and the student can carry on here or on another device.
+    // One small value per student, overwritten each time, and deleted when they hand in.
+    if (d.op === 'progress' || d.op === 'progress-get') {
+      if (!sid) return json({ error: 'Progress is kept for class-list homework only.' }, 400);
+      const progKey = `prog:${sid}`;
+      if (found && !cfg?.practice) { await storage.delete(progKey); return json({ ok: true, submitted: true }); }
+      if (d.op === 'progress-get') return json({ ok: true, d: (await storage.get(progKey))?.d || null });
+      if (typeof d.d !== 'string' || d.d.length > PROGRESS_MAX || !/^[A-Za-z0-9_-]+$/.test(d.d)) return json({ error: 'Bad progress' }, 400);
+      await storage.put(progKey, { d: d.d, t: Date.now() });
+      return json({ ok: true });
+    }
     if (cfg?.lock && sid) {
       const devices = (await this.sget('devices')) || {};
       const nonces = (await storage.get('nonces')) || {};
@@ -872,6 +895,7 @@ export class Hub extends DurableObject {
         await storage.put('perIp', perIp);
       }
       rows.push({ k, n: name, s: score, t: Date.now(), ...(sid ? { sid } : {}), ...(marks ? { r: marks } : {}) });
+      if (sid) await storage.delete(`prog:${sid}`); // handed in: the saved progress is no longer needed
     } else if (cfg?.key && !cfg.practice) {
       return json({ error: 'You already handed in this homework.', submitted: true, s: found.s }, 409);
     } else if ((cfg?.key || d.b === 1) && (!cfg || cfg.practice) && score > found.s) {

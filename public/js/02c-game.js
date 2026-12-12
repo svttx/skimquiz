@@ -224,7 +224,7 @@ function reviewOptionsHTML(v, big) {
     const right = rights.includes(index);
     const mine = v.answered && picks.includes(index);
     const tag = right ? `${ico('check', 'ico-s')} ${mine ? 'Your answer' : 'Correct'}` : mine ? `${ico('x', 'ico-s')} Your answer` : '';
-    return `<div class="fb-opt${big ? ' fb-big' : ''}${right ? ' ok' : mine ? ' bad' : ''}"><span class="option-letter">${String.fromCharCode(65 + index)}</span><span class="fb-opt-text">${escapeHTML(text)}</span>${tag ? `<span class="fb-tag">${tag}</span>` : ''}</div>`;
+    return `<div class="fb-opt${big ? ' fb-big' : ''}${right ? ' ok' : mine ? ' bad' : ''}"><span class="option-letter">${String.fromCharCode(65 + index)}</span><span class="fb-opt-text">${richText(text)}</span>${tag ? `<span class="fb-tag">${tag}</span>` : ''}</div>`;
   }).join('');
 }
 
@@ -245,9 +245,9 @@ function answerReviewHTML(v) {
   return `<div class="play-card fb">
     <div class="play-progress-row"><span>${escapeHTML(v.who)}</span><span>QUESTION ${v.qn} / ${v.total}</span></div>
     <div class="fb-head"><span class="fb-mark ${r.ok ? 'ok' : 'bad'}">${ico(r.ok ? 'check' : 'x')}</span><div><h2 class="fb-title">${title}</h2>${sub ? `<div class="fb-sub">${sub}</div>` : ''}</div></div>
-    <div class="fb-q">${escapeHTML(v.prompt)}</div>
+    <div class="fb-q">${richText(v.prompt)}</div>
     <div class="fb-opts">${reviewOptionsHTML(v, false)}</div>
-    ${v.explanation ? `<div class="fb-card"><div class="fb-label">WHY</div><div>${escapeHTML(v.explanation)}</div></div>` : ''}
+    ${v.explanation ? `<div class="fb-card"><div class="fb-label">WHY</div><div>${richText(v.explanation)}</div></div>` : ''}
     ${r.shield ? `<div class="fb-shield">${ico('shield-check')}<div><strong>Shield used</strong><div>${r.streak ? `Your streak stays at ${r.streak} in a row.` : 'Your streak was not at risk.'}</div></div></div>` : ''}
     <div class="fb-card"><div class="fb-score"><strong>${fmtPts(r.gained)}</strong><span><b>Score ${Number(v.score).toLocaleString()}</b>${v.place ? ` · ${ordinal(v.place)} of ${v.of}` : ''}</span></div>${how ? `<div class="fb-sub">${how}</div>` : ''}</div>
     <div class="fb-card"><div><b>Accuracy: ${r.right} of ${r.total} correct · ${percent}%</b></div>${game.powerups.length ? `<div class="fb-sub">${r.shield ? 'Shield saved your streak, not your accuracy.' : 'Power-ups change points only, never accuracy.'}</div>` : ''}</div>
@@ -266,7 +266,7 @@ function answerQuickHTML(v) {
     <div class="play-progress-row"><span>QUESTION ${v.qn} / ${v.total}</span><span>Answered</span></div>
     <div class="progress-track"><div class="progress-fill" style="width:${(v.qn / v.total) * 100}%"></div></div>
     ${gameHeadHTML(game, { streak: r.streak }, v.score)}
-    <h2 class="play-question">${escapeHTML(v.prompt)}</h2>
+    <h2 class="play-question">${richText(v.prompt)}</h2>
     <div class="fb-opts">${reviewOptionsHTML(v, true)}</div>
     <div class="fb-quick-line"><span>${r.shield ? `${ico('shield-check')} Shield kept your streak` : r.ok ? `${game.streak ? `${r.streak} in a row` : 'Correct'}${r.boost ? ` · Boost ×${r.mult}` : ''}` : r.partial ? 'Partly right' : v.answered ? 'Not quite' : 'Time is up'}</span><strong>${fmtPts(r.gained)}</strong></div>
     <div class="quick-bar">${ms > 0 ? '<div class="progress-track slim"><div class="progress-fill" id="quickFill" style="width:0%"></div></div>' : ''}<div class="fb-sub quick-note"><span id="quickNote">${ms > 0 ? `Next question in ${Math.ceil(ms / 1000)} s` : 'Next question is coming up…'}</span><span>Quick mode</span></div></div>
@@ -437,10 +437,10 @@ function answerReviewListHTML(items) {
     const picked = item.picked == null || item.picked === '' ? '' : text ? String(item.picked) : [].concat(item.picked ?? []).map((at) => item.options?.[at]).filter((value) => value != null).join(', ');
     const ok = item.ok ?? (text ? false : JSON.stringify([].concat(item.picked ?? [])) === JSON.stringify(item.correct || []));
     return `<li class="end-review-row ${ok ? 'is-ok' : 'is-bad'}">
-      <div class="end-review-top"><span class="end-review-num">${index + 1}</span><strong class="end-review-q">${escapeHTML(item.prompt)}</strong><span class="end-review-mark">${ico(ok ? 'check' : 'x', 'ico-s')} ${ok ? 'Correct' : 'Wrong'}</span></div>
+      <div class="end-review-top"><span class="end-review-num">${index + 1}</span><strong class="end-review-q">${richText(item.prompt)}</strong><span class="end-review-mark">${ico(ok ? 'check' : 'x', 'ico-s')} ${ok ? 'Correct' : 'Wrong'}</span></div>
       <div class="end-review-line">Your answer: <strong>${picked ? escapeHTML(picked) : 'No answer'}</strong></div>
       ${ok ? '' : `<div class="end-review-line">Correct answer: <strong>${escapeHTML(right)}</strong></div>`}
-      ${item.explanation ? `<div class="end-review-line end-review-why">${escapeHTML(item.explanation)}</div>` : ''}
+      ${item.explanation ? `<div class="end-review-line end-review-why">${richText(item.explanation)}</div>` : ''}
     </li>`;
   }).join('');
   return `<section class="end-review" aria-label="Your answers"><h3>Your answers</h3><ol>${rows}</ol></section>`;

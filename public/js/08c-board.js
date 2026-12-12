@@ -74,13 +74,13 @@ function boardTeacherHTML(data, teacher) {
   const rows = data.rows || [];
   const missing = boardMissing(data, teacher);
   const missingHTML = teacher.roster ? `<details class="board-questions" open><summary><strong>Not handed in yet</strong> <span class="muted small">(${missing.length} of ${teacher.roster.length})</span></summary><p>${missing.length ? missing.map((s) => escapeHTML(s.n)).join(', ') : 'Everyone has handed in.'}</p></details>` : '';
-  if (!rows.length) return missingHTML ? `${missingHTML}${boardDevicesHTML(data, teacher)}<div class="actions" style="margin-top:12px"><button class="button" type="button" data-board-csv>Download results (CSV)</button></div>` : '';
+  if (!rows.length) return missingHTML ? `${missingHTML}${boardDevicesHTML(data, teacher)}<div class="actions" style="margin-top:12px"><button class="button" type="button" data-board-xlsx>Download results (Excel)</button><button class="button" type="button" data-board-csv>CSV</button></div>` : '';
   const stats = boardQuestionStats(rows, teacher.prompts || []);
   const table = stats.length ? `<details class="board-questions" open><summary><strong>Per question</strong> <span class="muted small">(hardest first)</span></summary><div class="player-list">${[...stats].filter((q) => q.asked).sort((a, b) => a.pct - b.pct).map((q) => `<div class="player-row"><span>Q${q.i + 1}. ${escapeHTML(String(q.prompt).slice(0, 120))}</span><span><strong>${q.pct}%</strong> right <span class="muted small">(${q.right}/${q.asked})</span></span></div>`).join('')}</div></details>` : '<p class="muted small">Per-question results appear for students who finish with this version of the app.</p>';
-  return `${missingHTML}${boardDevicesHTML(data, teacher)}${table}<div class="actions" style="margin-top:12px"><button class="button" type="button" data-board-csv>Download results (CSV)</button></div>`;
+  return `${missingHTML}${boardDevicesHTML(data, teacher)}${table}<div class="actions" style="margin-top:12px"><button class="button" type="button" data-board-xlsx>Download results (Excel)</button><button class="button" type="button" data-board-csv>CSV</button></div>`;
 }
 
-function boardCSV(data, teacher) {
+function boardCSV(data, teacher, format = 'csv') {
   const rows = [...(data.rows || [])].sort((a, b) => b.s - a.s);
   const stats = boardQuestionStats(rows, teacher.prompts || []);
   const n = stats.length;
@@ -92,7 +92,7 @@ function boardCSV(data, teacher) {
   // Everyone on the class list appears in the spreadsheet; students with no result get an empty row.
   boardMissing(data, teacher).forEach((student) => body.push(['', student.n, '', 'not handed in', ...(n ? ['', '', ...Array(n).fill('')] : [])]));
   const extra = n ? [[], ['% correct', '', '', '', '', '', ...stats.map((q) => (q.pct == null ? '' : `${q.pct}%`))], ['Question', '', '', '', '', '', ...stats.map((q) => String(q.prompt).slice(0, 200))]] : [];
-  downloadCSV(`${String(teacher.title || 'homework').replace(/[^0-9A-Za-z\u00C0-\uFFFF]+/g, '-').slice(0, 60)}-results.csv`, [head, ...body, ...extra]);
+  downloadTable(`${String(teacher.title || 'homework').replace(/[^0-9A-Za-z\u00C0-\uFFFF]+/g, '-').slice(0, 60)}-results.csv`, [head, ...body, ...extra], format);
 }
 
 function boardHTML(data, myKey, opts = {}) {
@@ -110,6 +110,7 @@ function boardWatch(el, path, myKey, emptyText, opts = {}) {
   let latest = null;
   if (opts.teacher) el.onclick = async (event) => {
     if (event.target.closest('[data-board-csv]') && latest) boardCSV(latest, opts.teacher);
+    if (event.target.closest('[data-board-xlsx]') && latest) boardCSV(latest, opts.teacher, 'xlsx');
     const reset = event.target.closest('[data-dev-reset]');
     if (reset && opts.teacher.resetUrl) {
       if (!window.confirm(i18nT('Reset this student\'s phone? The next phone or computer they use becomes theirs.'))) return;
@@ -139,6 +140,7 @@ function boardWatch(el, path, myKey, emptyText, opts = {}) {
             wait = BOARD_POLL_MS;
             lastSig = text;
             latest = JSON.parse(text);
+            if (opts.cacheId && typeof hwCacheResults === 'function') hwCacheResults(opts.cacheId, latest); // kept for the class gradebook
             // Class-list rows carry a student id; the names live only in the teacher's and students' browsers.
             if (opts.names && Array.isArray(latest.rows)) latest.rows = latest.rows.map((row) => (row.sid && opts.names[row.sid] ? { ...row, n: opts.names[row.sid] } : row));
             el.innerHTML = boardHTML(latest, myKey, opts);

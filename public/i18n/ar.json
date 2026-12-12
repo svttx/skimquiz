@@ -1,5 +1,5 @@
 {
-  "v": 12,
+  "v": 16,
   "lang": "ar",
   "dir": "rtl",
   "t": {
@@ -31,7 +31,6 @@
     "Add to quiz file": "إضافة إلى ملف الاختبار",
     "Added to the quiz file.": "أُضيف إلى ملف الاختبار.",
     "Added to the quiz.": "أُضيف إلى الاختبار.",
-    "ADHD Focus": "تركيز ADHD",
     "Advanced": "متقدم",
     "Advanced settings": "إعدادات متقدمة",
     "AFTER": "بعد",
@@ -936,7 +935,6 @@
     "Classroom & Files": "الفصل والملفات",
     "Uni Ticket Defense": "الدفاع عن بطاقات الامتحان",
     "Write-your-answer uni exam mode: offline smart key-point grader, step-order check, Cloze & FSRS.": "وضع الإجابة الكتابية للامتحان الجامعي: مصحح ذكي دون إنترنت للنقاط الأساسية وترتيب الخطوات والملء التلقائي وFSRS.",
-    "ADHD Mastery mode (5 at a time; missed questions return until mastered — works locally, as homework & live)": "وضع إتقان تشتت الانتباه (5 أسئلة في كل مرة؛ تعود الأخطاء حتى إتقانها — محلي وواجب ومباشر)",
     "Exam question selection": "اختيار أسئلة الامتحان",
     "Precise (by answer count)": "دقيق (حسب عدد الإجابات)",
     "Random from pool": "عشوائي من بنك الأسئلة",
@@ -978,10 +976,8 @@
     "Uni Ticket Defense (Write & Check)": "الدفاع عن البطاقات (اكتب وتحقق)",
     "Fill-in-the-Blanks (Auto Cloze)": "املأ الفراغات (تلقائي)",
     "Oral Exam Draw (3 min prep)": "سحب بطاقة عشوائية (3 دقائق تحضير)",
-    "5-ticket ADHD flip sprint": "سباق 5 بطاقات (قلب سريع)",
     "10-ticket flip sprint": "سباق 10 بطاقات",
     "Memory scheduler": "مجدول الذاكرة",
-    "Simple ADHD re-queue (+2 / +5)": "إعادة جدولة بسيطة (+2 / +5)",
     "FSRS Spaced Repetition (Exam-date aware)": "تكرار متباعد FSRS (حسب موعد الامتحان)",
     "Exam in (days, 0 = today)": "الامتحان بعد (أيام، 0 = اليوم)",
     "Check my answer": "تحقق من إجابتي",
@@ -1032,7 +1028,6 @@
     "Homework and leaderboard details deleted.": "تم حذف الواجب وتفاصيل لوحة المتصدرين.",
     "Live session stopped and details deleted.": "تم إيقاف الجلسة المباشرة وحذف التفاصيل.",
     "Live session closed and details deleted.": "تم إغلاق الجلسة وحذف التفاصيل.",
-    "ADHD Quiz": "اختبار تركيز",
     "Draft": "مسودة",
     "Write & Check": "اكتب وتحقق",
     "Random": "عشوائي",
@@ -1061,15 +1056,17 @@
     "Your best:": "أفضل نتيجة لك:",
     "pts": "نقطة",
     "left early": "غادرت مبكرًا",
-    "best": "الأفضل"
+    "best": "الأفضل",
+    "Calm Focus": "تركيز هادئ",
+    "Mastery Quiz": "اختبار إتقان",
+    "5-ticket flip sprint": "سباق 5 بطاقات (قلب سريع)",
+    "Simple re-queue (+2 / +5)": "إعادة جدولة بسيطة (+2 / +5)"
   },
   "p": {
     "+{0} for each correct answer in a row after the first. Tops out at +{1} ({2} in a row). A wrong answer resets it.": "+{0} لكل إجابة صحيحة متتالية بعد الأولى. الحد الأقصى +{1} ({2} متتالية). الإجابة الخاطئة تعيدها إلى الصفر.",
     "A live room can stay open for {0} days at most. Pick an earlier date.": "يمكن أن تبقى الغرفة المباشرة مفتوحة {0} أيام كحد أقصى. اختر تاريخًا أقرب.",
     "A quiz can contain up to {0} questions.": "يمكن أن يحتوي الاختبار على ما يصل إلى {0} سؤال.",
     "Accuracy: {0} of {1} correct · {2}%": "الدقة: {0} من {1} صحيحة · {2}٪",
-    "ADHD Mastery Drill ({0} at a time)": "تدريب إتقان ADHD ({0} في كل مرة)",
-    "ADHD MASTERY DRILL · {0} AT A TIME": "تدريب إتقان ADHD · {0} في كل مرة",
     "All {0} questions answered. Answers are shown now.": "أُجيب عن كل الأسئلة ({0}). تظهر الإجابات الآن.",
     "All {0} questions mastered!": "أُتقنت كل الأسئلة ({0})!",
     "All {0} tickets": "كل البطاقات ({0})",
@@ -1129,7 +1126,6 @@
     "Soft Lo-fi: warm mellow chords for late-night studying (~{0} KB synth).": "لو-فاي ناعم: أوتار دافئة هادئة للدراسة ليلًا (~{0} كيلوبايت مُركّب).",
     "SPRINT {0}/{1} MASTERED": "جولة {0}/{1} متقنة",
     "SPRINT {0}/{1} · TICKET #{2}": "جولة {0}/{1} · بطاقة رقم {2}",
-    "Start ADHD Mastery Drill ({0} at a time)": "بدء تدريب إتقان ADHD ({0} في كل مرة)",
     "Streak {0}": "السلسلة {0}",
     "Student-paced rooms, homework and solo play: Review waits for the player's Next. Host-paced room: Review keeps your break setting (or your Next button), Quick moves on after {0} seconds.": "غرف بإيقاع الطالب والواجبات واللعب الفردي: «المراجعة» تنتظر «التالي» من اللاعب. غرفة بإيقاع المضيف: «المراجعة» تتبع إعداد الاستراحة (أو زر «التالي»)، و«سريع» ينتقل بعد {0} ثوانٍ.",
     "Student-paced: each player moves at their own speed · Power-ups: streak bonus +{0}, boost, shield, speed lock": "بإيقاع الطالب: يتقدم كل لاعب بسرعته · المعززات: مكافأة السلسلة +{0}، مضاعِف، درع، قفل السرعة",
@@ -1146,7 +1142,6 @@
     "This leaderboard is gone. Leaderboards are kept for {0} days, and only once a quiz has players.": "لم تعد لوحة الصدارة هذه موجودة. تُحفظ اللوحات {0} أيام، وفقط إذا كان للاختبار لاعبون.",
     "This quiz is larger than {0} KB. Please split it into smaller files.": "هذا الاختبار أكبر من {0} كيلوبايت. قسّمه إلى ملفات أصغر.",
     "Two options per question, {0} seconds each.": "خياران لكل سؤال، {0} ثانية لكل منهما.",
-    "Uni ticket memorizer: {0}-card ADHD sprints, hints & smart re-queue.": "حافظ بطاقات الامتحان: جولات ADHD من {0} بطاقات، تلميحات وإعادة ترتيب ذكية.",
     "We'll bring this back in {0} cards.": "سنعيدها بعد {0} بطاقات.",
     "will show on this screen only: this browser cannot offer direct downloads, and the quiz is over {0} KB.": "ستظهر على هذه الشاشة فقط: لا يستطيع هذا المتصفح تقديم تنزيلات مباشرة، والاختبار أكبر من {0} كيلوبايت.",
     "Your points: {0}": "نقاطك: {0}",
@@ -1187,7 +1182,6 @@
     "{0} tickets left to master. Missed tickets automatically return {1} cards later; shaky ones return {2} cards later.": "بقيت {0} بطاقات للإتقان. تعود البطاقات الفائتة تلقائيًا بعد {1} بطاقات، وغير المؤكدة بعد {2} بطاقات.",
     "{0}-bit Chiptune": "موسيقى {0}-بت",
     "{0}-bit Chiptune: retro arcade beeps and arpeggios (~{1} KB synth).": "موسيقى {0}-بت: أصوات أركيد قديمة وأربيجيو (~{1} كيلوبايت مُركّب).",
-    "{0}-ticket ADHD sprint": "جولة ADHD من {0} بطاقات",
     "{0}-ticket sprint": "جولة من {0} بطاقات",
     "{0}/{1} finished": "أنهى {0}/{1}",
     "{0}/{1} mastered": "أُتقن {0}/{1}",
@@ -1221,6 +1215,9 @@
     "Quit this homework? Your {0} points so far will go on the class leaderboard marked \"(left)\", and you cannot play it again.": "الخروج من الواجب؟ ستُرسل نقاطك البالغة {0} إلى لوحة الصف بعلامة \"(left)\" ولن تستطيع لعبه مرة أخرى.",
     "This run: {0} points": "هذه المحاولة: {0} نقطة",
     "Best: {0} points · {1} runs saved on this device": "الأفضل: {0} نقطة · {1} محاولات محفوظة على هذا الجهاز",
-    "Best: {0} points · {1} run saved on this device": "الأفضل: {0} نقطة · محاولة {1} محفوظة على هذا الجهاز"
+    "Best: {0} points · {1} run saved on this device": "الأفضل: {0} نقطة · محاولة {1} محفوظة على هذا الجهاز",
+    "Mastery Drill ({0} at a time)": "تدريب إتقان ({0} في كل مرة)",
+    "MASTERY DRILL · {0} AT A TIME": "تدريب إتقان · {0} في كل مرة",
+    "Uni ticket memorizer: {0}-card sprints, hints & smart re-queue.": "حافظ بطاقات الامتحان: جولات من {0} بطاقات، تلميحات وإعادة ترتيب ذكية."
   }
 }

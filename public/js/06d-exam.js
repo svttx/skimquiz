@@ -263,7 +263,7 @@ function examOptionsHTML(question, answer, locked = false) {
   const picks = choiceList(answer);
   return `<div class="exam-options" role="group" aria-label="Answers">${question.options.map((option, index) => {
     const on = picks.includes(index);
-    return `<button type="button" class="exam-opt${on ? ' is-picked' : ''}${question.multi ? ' is-multi' : ''}" data-exam-opt="${index}" aria-pressed="${on}"${locked ? ' disabled' : ''}><span class="exam-radio" aria-hidden="true"></span><span class="exam-opt-text">${escapeHTML(option)}</span></button>`;
+    return `<button type="button" class="exam-opt${on ? ' is-picked' : ''}${question.multi ? ' is-multi' : ''}" data-exam-opt="${index}" aria-pressed="${on}"${locked ? ' disabled' : ''}><span class="exam-radio" aria-hidden="true"></span><span class="exam-opt-text">${richText(option)}</span></button>`;
   }).join('')}</div>`;
 }
 
@@ -297,7 +297,7 @@ function renderExam(focusSelector = '') {
     for (let index = range.start; index < range.end; index += 1) {
       const question = run.questions[index];
       const done = exam.answers[index] !== null;
-      rows.push(`<button type="button" class="exam-ov-row" data-exam-go="${index}"><span class="exam-ov-num">№ ${index + 1}</span><span class="exam-ov-text">${escapeHTML(question.prompt)}</span>${question.topic ? `<span class="exam-topic" translate="no">${escapeHTML(question.topic)}</span>` : ''}<span class="exam-ov-state${done ? ' is-done' : ''}">${exam.marked.has(index) ? `${examIco('flag')} ` : ''}${done ? 'Answered' : 'Not answered'}</span></button>`);
+      rows.push(`<button type="button" class="exam-ov-row" data-exam-go="${index}"><span class="exam-ov-num">№ ${index + 1}</span><span class="exam-ov-text">${richText(question.prompt)}</span>${question.topic ? `<span class="exam-topic" translate="no">${escapeHTML(question.topic)}</span>` : ''}<span class="exam-ov-state${done ? ' is-done' : ''}">${exam.marked.has(index) ? `${examIco('flag')} ` : ''}${done ? 'Answered' : 'Not answered'}</span></button>`);
     }
     body = `<div class="exam-overview">${rows.join('')}</div>`;
   } else {
@@ -315,7 +315,7 @@ function renderExam(focusSelector = '') {
         ${examStarsHTML(question)}
         <button type="button" class="exam-icon-btn exam-star${marked ? ' is-on' : ''}" data-exam="mark" aria-pressed="${marked}" aria-label="Bookmark this question" title="Bookmark this question">${examIco('flag')}</button>
       </div>
-      <h2 class="exam-question" tabindex="-1">${escapeHTML(question.prompt)}</h2>
+      <h2 class="exam-question" tabindex="-1">${richText(question.prompt)}</h2>
       ${mediaHTML(question.image)}
       ${question.multi ? '<div class="exam-hint">Select all that apply</div>' : ''}
       ${examOptionsHTML(question, exam.answers[run.index], locked)}
@@ -518,8 +518,8 @@ function examReviewHTML(run) {
   let rows;
   if (isText(question)) {
     const ok = ev.ok;
-    rows = `<div class="exam-rev ${ok ? 'is-ok' : 'is-bad'}"><span class="exam-rev-text">${answer === null ? 'No answer' : escapeHTML(answer)}</span><span class="exam-rev-tag">${examIco(ok ? 'check' : 'x')}Your answer</span></div>
-      ${ok ? '' : `<div class="exam-rev is-ok"><span class="exam-rev-text">${escapeHTML(answerText(question))}</span><span class="exam-rev-tag">${examIco('check')}Correct answer</span></div>`}`;
+    rows = `<div class="exam-rev ${ok ? 'is-ok' : 'is-bad'}"><span class="exam-rev-text">${answer === null ? 'No answer' : richText(answer)}</span><span class="exam-rev-tag">${examIco(ok ? 'check' : 'x')}Your answer</span></div>
+      ${ok ? '' : `<div class="exam-rev is-ok"><span class="exam-rev-text">${richText(answerText(question))}</span><span class="exam-rev-tag">${examIco('check')}Correct answer</span></div>`}`;
   } else {
     const right = correctOf(question);
     const picks = choiceList(answer);
@@ -528,7 +528,7 @@ function examReviewHTML(run) {
       const picked = picks.includes(optionIndex);
       const cls = isRight ? 'is-ok' : picked ? 'is-bad' : '';
       const tag = isRight && picked ? `${examIco('check')}Your answer, correct` : isRight ? `${examIco('check')}Correct answer` : picked ? `${examIco('x')}Your answer` : '';
-      return `<div class="exam-rev ${cls}${picked ? ' is-picked' : ''}"><span class="exam-radio" aria-hidden="true"></span><span class="exam-rev-text">${escapeHTML(option)}</span>${tag ? `<span class="exam-rev-tag">${tag}</span>` : ''}</div>`;
+      return `<div class="exam-rev ${cls}${picked ? ' is-picked' : ''}"><span class="exam-radio" aria-hidden="true"></span><span class="exam-rev-text">${richText(option)}</span>${tag ? `<span class="exam-rev-tag">${tag}</span>` : ''}</div>`;
     }).join('');
   }
   const metaBits = [`Question № ${index + 1}`];
@@ -538,10 +538,10 @@ function examReviewHTML(run) {
   if (cfg.grading || cfg.confidence) metaBits.push(`${examFmtPts(ev.earned)} / ${examFmtPts(ev.max)} pts`);
   if (ev.confidentMistake) metaBits.push('Confident mistake');
   return `<div class="exam-small">${escapeHTML(metaBits.join(' · '))}</div>
-    <h2 class="exam-question">${escapeHTML(question.prompt)}</h2>
+    <h2 class="exam-question">${richText(question.prompt)}</h2>
     ${mediaHTML(question.image)}
     <div class="exam-review">${rows}</div>
-    ${question.explanation ? `<div class="exam-explain">${escapeHTML(question.explanation)}</div>` : ''}`;
+    ${question.explanation ? `<div class="exam-explain">${richText(question.explanation)}</div>` : ''}`;
 }
 
 function examTopicSummaryHTML(run) {
