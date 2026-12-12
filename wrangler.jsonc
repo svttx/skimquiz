@@ -1,0 +1,52 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "skimquiz",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-28",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/room/*"]
+  },
+  "ratelimits": [
+    { "name": "SHARE_RATE", "namespace_id": "4721", "simple": { "limit": 5, "period": 60 } },
+    { "name": "HUB_RATE", "namespace_id": "4722", "simple": { "limit": 30, "period": 60 } },
+    { "name": "HW_RATE", "namespace_id": "4723", "simple": { "limit": 600, "period": 60 } },
+    { "name": "READ_RATE", "namespace_id": "4724", "simple": { "limit": 1500, "period": 60 } }
+  ],
+  // Optional settings (`npx wrangler secret put NAME` for secrets):
+  //   DATA_KEY         secret; encrypts leaderboards, homework settings, answer keys and class-list code checks at rest (recommended)
+  //   ADMIN_TOKEN      secret; lets the server owner list reported gallery quizzes and delete any share (see README)
+  //   TURN_URLS, TURN_USERNAME, TURN_CREDENTIAL   a TURN relay for picture downloads on strict school networks
+  //   SHARE_TOTAL_MB   total space for shared quizzes (default 4096)
+  "vars": { "SHARE_TOTAL_MB": "4096" },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "HUB",
+        "class_name": "Hub"
+      },
+      {
+        "name": "SHARE",
+        "class_name": "ShareBox"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["QuizRoom"]
+    },
+    {
+      "tag": "v2",
+      "renamed_classes": [{ "from": "QuizRoom", "to": "Hub" }]
+    },
+    {
+      "tag": "v3",
+      "new_sqlite_classes": ["ShareBox"]
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}

@@ -1,0 +1,11 @@
+/*! SkimQuiz | Copyright (C) 2026 svttx (https://github.com/svttx) | AGPL-3.0-only with an attribution term: keep the credit. See LICENSE and NOTICE. */
+/* Theme pack: Midnight. True black and soft white only, no colour. Only overrides colour tokens. Keeps the default's flat, effect-free rendering. */
+:root, [data-theme="dark"], [data-theme="light"] {
+  color-scheme: dark;
+  --bg: #000; --surface: #0d0d0d; --surface-2: #161616; --surface-3: #222;
+  --text: #e6e6e6; --muted: #9a9a9a; --line: #2a2a2a; --line-strong: #444; --edge: #000;
+  --primary: #e6e6e6; --primary-dark: #bbb; --primary-soft: #262626; --on-primary: #000; --ptext: #e6e6e6;
+  --green: #e6e6e6; --red: #e6e6e6; --orange: #bbb;
+  --c1: #3a3a3a; --c1d: #000; --c2: #484848; --c2d: #000; --c3: #555; --c3d: #111;
+  --c4: #626262; --c4d: #1a1a1a; --c5: #6e6e6e; --c5d: #222; --c6: #7a7a7a; --c6d: #2a2a2a;
+}

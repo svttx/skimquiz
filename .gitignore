@@ -1,0 +1,30 @@
+# dependencies and tool caches
+node_modules/
+.wrangler/
+__pycache__/
+*.log
+
+# build output
+dist/
+dist-compat/
+
+# secrets: set them with `npx wrangler secret put NAME` or in deploy/.env, never in a file in this repo
+.env
+.env.*
+!deploy/.env.example
+deploy/.env
+.dev.vars*
+!.dev.vars.example
+
+# data saved by the Wi-Fi hub (results, shares, backups)
+data/
+shares/
+backups/
+boards.json
+boards.enc
+
+# test and OS leftovers
+test-shots/
+*.zip
+.DS_Store
+Thumbs.db

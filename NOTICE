@@ -1,0 +1,41 @@
+SkimQuiz
+Copyright (C) 2026 svttx (https://github.com/svttx)
+Made by svttx as a university project.
+
+SkimQuiz is free software: you can redistribute it and/or modify it under the
+terms of the GNU Affero General Public License, version 3 only (AGPL-3.0-only),
+as published by the Free Software Foundation, together with the additional
+terms below. The full licence text is in the LICENSE file.
+
+SkimQuiz is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the GNU Affero General Public License for more details.
+
+
+ADDITIONAL TERMS (GNU AGPL-3.0, section 7)
+
+Section 7 of the licence allows these terms. They apply to every copy and to
+every modified version, whether it is distributed or only run for others over a
+network (for example a school hosting it on its own server or Wi-Fi hub).
+
+1. Author attribution (section 7(b)).
+   Keep the "Source code" link to the original project, https://github.com/svttx,
+   visible to users in the footer of the app and in its Settings > About
+   section, next to the name SkimQuiz. These are the program's "Appropriate
+   Legal Notices". If you change the interface, show the link in an equally
+   visible place. You may add a link to your own changed version next to it,
+   but not instead of it. Keep this NOTICE file and the copyright line at the
+   top of each source file.
+
+2. No misrepresentation of origin (section 7(c)).
+   A modified version must be marked as changed, for example
+   "based on SkimQuiz by svttx", and must not be presented as the original
+   work or as the work of anyone else.
+
+3. Names (section 7(e)).
+   This licence gives no right to use the names "SkimQuiz" or "svttx" to
+   advertise or endorse a modified version, except to give the credit that
+   term 1 requires.
+
+Reminder of section 13: if you let people use a modified version over a
+network, you must offer them its complete source code under this same licence.

@@ -1,0 +1,14 @@
+/*! SkimQuiz | Copyright (C) 2026 svttx (https://github.com/svttx) | AGPL-3.0-only with an attribution term: keep the credit. See LICENSE and NOTICE. */
+/* Theme pack: Classic. The previous default black-and-white skin with the Manrope web font, fetched from the server only when selected. */
+@import url("https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap");
+:root, [data-theme="light"], [data-theme="dark"] {
+  color-scheme: light;
+  --bg: #f4f4f4; --surface: #fff; --surface-2: #f4f4f4; --surface-3: #e8e8e8;
+  --text: #000; --muted: #555; --line: #d9d9d9; --line-strong: #aaa; --edge: #d9d9d9;
+  --bw: 1px;
+  --primary: #000; --primary-dark: #222; --primary-soft: #ececec; --on-primary: #fff; --ptext: #000;
+  --green: #000; --red: #000; --orange: #444;
+  --c1: #000; --c1d: #000; --c2: #262626; --c2d: #000; --c3: #404040; --c3d: #1a1a1a;
+  --c4: #595959; --c4d: #2b2b2b; --c5: #6b6b6b; --c5d: #3a3a3a; --c6: #767676; --c6d: #454545;
+  --font: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}

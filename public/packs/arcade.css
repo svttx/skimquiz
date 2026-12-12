@@ -1,0 +1,93 @@
+/*! SkimQuiz | Copyright (C) 2026 svttx (https://github.com/svttx) | AGPL-3.0-only with an attribution term: keep the credit. See LICENSE and NOTICE. */
+/* Animation pack: Arcade. Quizizz-style spring motion across questions, answers, power-ups, results and leaderboards.
+   100% GPU-composited (transform and opacity only, plus smooth progress-bar width), zero blurs or filters, respects reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --sq-spring: cubic-bezier(.22, 1.28, .36, 1);
+    --sq-out: cubic-bezier(.16, 1, .3, 1);
+  }
+
+  /* Page & card transitions */
+  .view.active { animation: sq-view-in .22s var(--sq-out) both; }
+  .toast { animation: sq-toast-in .28s var(--sq-spring) both; }
+  .tile, .quiz-card, .button, .small-button { transition: transform .16s var(--sq-spring); }
+  .tile:active, .quiz-card:active, .button:active, .small-button:active { transform: scale(.97); }
+  @media (hover: hover) {
+    .tile:hover, .quiz-card:hover { transform: translateY(-3px); }
+    .button:not(:disabled):hover { transform: translateY(-1px); }
+  }
+
+  /* Question entrance & staggered answer tiles (supports up to 12 options) */
+  .play-card { animation: sq-card-in .32s var(--sq-out) both; }
+  .play-question { animation: sq-rise .28s var(--sq-out) .04s both; }
+  .play-option {
+    transition: transform .16s var(--sq-spring), opacity .18s ease;
+    animation: sq-tile-in .34s var(--sq-spring) both;
+  }
+  .play-option:nth-child(1) { animation-delay: .04s; }
+  .play-option:nth-child(2) { animation-delay: .08s; }
+  .play-option:nth-child(3) { animation-delay: .12s; }
+  .play-option:nth-child(4) { animation-delay: .16s; }
+  .play-option:nth-child(5) { animation-delay: .20s; }
+  .play-option:nth-child(6) { animation-delay: .24s; }
+  .play-option:nth-child(n+7) { animation-delay: .28s; }
+  @media (hover: hover) {
+    .play-option:not(:disabled):hover { transform: translateY(-2px) scale(1.012); }
+  }
+  .play-option:not(:disabled):active { transform: scale(.965); }
+  .play-option.selected { animation: sq-pick .26s var(--sq-spring); }
+  .play-option.correct { animation: sq-win .42s var(--sq-spring); }
+  .play-option.incorrect { animation: sq-miss .36s ease; }
+
+  /* Smooth progress bars, quick-mode bar and countdown */
+  .progress-fill { transition: width .45s var(--sq-out); }
+  #quickFill { transition: width .5s linear; }
+  .countdown-num.tick { animation: sq-count .52s var(--sq-spring) both; }
+  .timer-chip.warning { animation: sq-pulse 1s ease-in-out infinite; }
+
+  /* Power-ups */
+  .pu-btn { transition: transform .16s var(--sq-spring), opacity .18s ease; }
+  .pu-btn:not(:disabled):active { transform: scale(.95); }
+  .pu-btn[aria-pressed="true"] { animation: sq-pick .28s var(--sq-spring); }
+  @media (hover: hover) {
+    .pu-btn:not(:disabled):hover { transform: translateY(-2px); }
+  }
+
+  /* Answer review, quick feedback & finish results */
+  .answer-feedback, .fb-quick-line { animation: sq-rise .3s var(--sq-spring) both; }
+  .fb-card { animation: sq-card-in .32s var(--sq-out) both; }
+  .fb-big, .fb-score, .fb-shield { animation: sq-pop-in .38s var(--sq-spring) .06s both; }
+  .fb-opt { animation: sq-rise .26s var(--sq-out) both; }
+  .fb-opt:nth-child(2) { animation-delay: .04s; }
+  .fb-opt:nth-child(3) { animation-delay: .08s; }
+  .fb-opt:nth-child(4) { animation-delay: .12s; }
+  .result-score { animation: sq-pop-in .48s var(--sq-spring) .06s both; }
+  .result-stat { animation: sq-tile-in .34s var(--sq-spring) both; }
+  .result-stat:nth-child(1) { animation-delay: .12s; }
+  .result-stat:nth-child(2) { animation-delay: .18s; }
+  .result-stat:nth-child(3) { animation-delay: .24s; }
+
+  /* Leaderboard staggered reveal */
+  /* Only the top 10 rows animate, and the host's leaderboard only when the standings changed (.lb-enter, set by 07-live-host.js):
+     replaying it on all 100 rows at every redraw of a big class's panel tripled CPU use on slow laptops. */
+  .board-line:nth-child(-n+10), .lb-enter .lb-row:not(.lb-head):nth-child(-n+11) { animation: sq-row-in .28s var(--sq-out) both; }
+  .board-line:nth-child(1), .lb-row:nth-child(2) { animation-delay: .04s; }
+  .board-line:nth-child(2), .lb-row:nth-child(3) { animation-delay: .08s; }
+  .board-line:nth-child(3), .lb-row:nth-child(4) { animation-delay: .12s; }
+  .board-line:nth-child(4), .lb-row:nth-child(5) { animation-delay: .16s; }
+  .board-line:nth-child(5), .lb-row:nth-child(6) { animation-delay: .20s; }
+  .board-me { animation: sq-pick .36s var(--sq-spring) .14s both; }
+
+  @keyframes sq-view-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes sq-toast-in { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
+  @keyframes sq-card-in { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
+  @keyframes sq-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @keyframes sq-tile-in { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
+  @keyframes sq-row-in { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
+  @keyframes sq-pick { 0% { transform: scale(.96); } 55% { transform: scale(1.03); } 100% { transform: scale(1); } }
+  @keyframes sq-pop-in { from { opacity: 0; transform: scale(.72); } to { opacity: 1; transform: scale(1); } }
+  @keyframes sq-win { 0% { transform: scale(1); } 40% { transform: scale(1.045); } 100% { transform: scale(1); } }
+  @keyframes sq-miss { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-7px); } 45% { transform: translateX(6px); } 70% { transform: translateX(-4px); } }
+  @keyframes sq-count { from { opacity: 0; transform: scale(1.8); } to { opacity: 1; transform: scale(1); } }
+  @keyframes sq-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+}

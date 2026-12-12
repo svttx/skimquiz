@@ -1,0 +1,14 @@
+/*! SkimQuiz | Copyright (C) 2026 svttx (https://github.com/svttx) | AGPL-3.0-only with an attribution term: keep the credit. See LICENSE and NOTICE. */
+/* Animation pack: answer feedback. Respects reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .play-option { transition: transform .12s ease; }
+  .play-option:active { transform: scale(.97); }
+  .play-option.correct { animation: sq-pop .35s ease; }
+  .play-option.incorrect { animation: sq-shake .3s ease; }
+  @keyframes sq-pop { 50% { transform: scale(1.04); } }
+  @keyframes sq-shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .countdown-num.tick { animation: sq-tick .5s ease; }
+  @keyframes sq-tick { from { transform: scale(1.6); opacity: .15; } to { transform: scale(1); opacity: 1; } }
+}

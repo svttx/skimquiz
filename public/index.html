@@ -1,0 +1,466 @@
+<!doctype html>
+<!-- SkimQuiz | Copyright (C) 2026 svttx (https://github.com/svttx) | AGPL-3.0-only with an attribution term: keep the credit. See LICENSE and NOTICE. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<meta name="description" content="A fast, offline-first quiz platform powered by plain Markdown files.">
+<title>SkimQuiz</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SkimQuiz">
+<meta property="og:title" content="SkimQuiz: fast, offline-first quizzes and exam tickets">
+<meta property="og:description" content="Make a quiz in seconds, host it live, assign homework or drill exam tickets. Works offline, no account needed.">
+<meta property="og:url" content="https://skimquiz.site/">
+<meta property="og:image" content="https://skimquiz.site/assets/og-banner.jpg?v=2">
+<meta property="og:image:secure_url" content="https://skimquiz.site/assets/og-banner.jpg?v=2">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="SkimQuiz — Fast, offline-first quizzes, timed exams and uni tickets">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="SkimQuiz: fast, offline-first quizzes and exam tickets">
+<meta name="twitter:description" content="Make a quiz in seconds, host it live, assign homework or drill exam tickets. Works offline, no account needed.">
+<meta name="twitter:image" content="https://skimquiz.site/assets/og-banner.jpg?v=2">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/styles.css">
+<script src="/js/00-boot.js"></script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol><symbol id="i-boost" viewBox="0 0 24 24"><path d="M6 13l6-6 6 6"/><path d="M6 19l6-6 6 6"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z"/></symbol><symbol id="i-shield-check" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></symbol><symbol id="i-streak" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol><symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .6 3.2 2.4 3.5 5.2"/></symbol><symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol><symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol><symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M21 16l-5-5-8 8"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></symbol><symbol id="i-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol><symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol><symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></symbol><symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z M14 7l3 3"/></symbol><symbol id="i-pad" viewBox="0 0 24 24"><path d="M7 8h10a4 4 0 0 1 4 4v1a3 3 0 0 1-5.2 2L15 14H9l-.8 1A3 3 0 0 1 3 13v-1a4 4 0 0 1 4-4z M8 10.5v3 M6.5 12h3 M16 11h.01 M18 13h.01"/></symbol><symbol id="i-books" viewBox="0 0 24 24"><path d="M4 4h4v16H4z M10 4h4v16h-4z M16.5 5.5l3.8 1-3.8 13.5-3.8-1z"/></symbol><symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9 M17 7h3 M4 17h3 M11 17h9 M15 5v4 M9 15v4"/></symbol><symbol id="i-tray" viewBox="0 0 24 24"><path d="M12 3v12 M7 10l5 5 5-5 M4 20h16"/></symbol><symbol id="i-lock" viewBox="0 0 24 24"><path d="M6 11h12v9H6z M8 11V8a4 4 0 0 1 8 0v3"/></symbol><symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M5 5h5a2 2 0 1 1 4 0h5v5a2 2 0 1 0 0 4v5h-5a2 2 0 1 0-4 0H5v-5a2 2 0 1 1 0-4z"/></symbol><symbol id="i-rocket" viewBox="0 0 24 24"><path d="M12 3c4 2 6 6 5 11l-5 4-5-4c-1-5 1-9 5-11z M12 10h.01 M8 17l-3 4 4-1 M16 17l3 4-4-1"/></symbol><symbol id="i-globe" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M3 12h18 M12 3c3 3 3 15 0 18 M12 3c-3 3-3 15 0 18"/></symbol><symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3L5 13h6l-1 8 8-10h-6z"/></symbol><symbol id="i-target" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M12 12h.01"/></symbol><symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol><symbol id="i-wrench" viewBox="0 0 24 24"><path d="M15 5a4 4 0 0 0-3.6 5.6L4 18l2 2 7.4-7.4A4 4 0 0 0 19 9l-2.5 2.5-2-.5-.5-2L16.5 6.5A4 4 0 0 0 15 5z"/></symbol><symbol id="i-note" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z M14 3v5h5 M9 13h7 M9 17h7"/></symbol><symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 4v16 M7 20h10 M5 7h14 M5 7l-3 7a3 3 0 0 0 6 0z M19 7l-3 7a3 3 0 0 0 6 0z"/></symbol><symbol id="i-brain" viewBox="0 0 24 24"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 4 3 3 0 0 0 6 1V5a2 2 0 0 0-3-1z M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 4 3 3 0 0 1-6 1V5a2 2 0 0 1 3-1z"/></symbol><symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6 M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3 M8 15h8"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></symbol><symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol><symbol id="i-chev-left" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol><symbol id="i-chev-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol><symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol></svg>
+<header class="topbar">
+  <button class="brand" data-go="dashboard">skimquiz</button>
+  <nav class="tabs" aria-label="Main">
+    <button class="tab nav-item active" data-view="dashboard"><span class="ti" aria-hidden="true"><svg class="ico"><use href="#i-home"/></svg></span>Dashboard</button>
+    <button class="tab nav-item" data-view="make"><span class="ti" aria-hidden="true"><svg class="ico"><use href="#i-pencil"/></svg></span>Make a quiz</button>
+    <button class="tab nav-item" data-view="join"><span class="ti" aria-hidden="true"><svg class="ico"><use href="#i-pad"/></svg></span>Join a quiz</button>
+    <button class="tab nav-item" data-view="homework"><span class="ti" aria-hidden="true"><svg class="ico"><use href="#i-note"/></svg></span>Homework</button>
+    <button class="tab nav-item tab-wide" data-view="classes"><span class="ti" aria-hidden="true"><svg class="ico"><use href="#i-users"/></svg></span>Classes</button>
+    <button class="tab nav-item" data-view="gallery"><span class="ti" aria-hidden="true"><svg class="ico"><use href="#i-globe"/></svg></span>Gallery</button>
+    <button class="tab nav-item" data-view="library"><span class="ti" aria-hidden="true"><svg class="ico"><use href="#i-books"/></svg></span>Library<span class="count" id="libraryCount">0</span></button>
+    <button class="tab nav-item" data-view="settings"><span class="ti" aria-hidden="true"><svg class="ico"><use href="#i-sliders"/></svg></span>Settings</button>
+  </nav>
+</header>
+<main>
+<section class="view active" data-view-panel="dashboard">
+  <div class="stack">
+    <div class="backup-banner" id="hostResumeBanner" role="status" hidden></div>
+    <div class="backup-banner" id="supportBanner" hidden></div>
+    <div class="backup-banner" id="backupBanner" role="status" hidden></div>
+    <form class="hero" id="dashJoin">
+      <div class="hero-copy">
+        <h1>Ready to play?</h1>
+        <p>Enter the code your host is showing to jump into a live quiz.</p>
+        <div class="join-row"><input class="code-input" id="dashCode" placeholder="Enter join code" aria-label="Join code from your host" autocomplete="off" autocapitalize="characters"><button class="button button-light" type="submit">Join</button></div>
+      </div>
+      <div class="hero-art" aria-hidden="true"><i>A</i><i>B</i><i>C</i><i>D</i></div>
+    </form>
+    <div>
+      <div class="head-row tight"><h2>Create</h2></div>
+      <div class="tiles">
+        <button class="tile tile-1" data-go="make"><span class="tile-ico" aria-hidden="true"><svg class="ico"><use href="#i-pencil"/></svg></span><strong>New quiz</strong><span class="sub">Build it question by question</span></button>
+        <button class="tile tile-2" id="dashImport"><span class="tile-ico" aria-hidden="true"><svg class="ico"><use href="#i-tray"/></svg></span><strong>Import file</strong><span class="sub">Bring a .txt or .md quiz</span></button>
+        <button class="tile tile-3" data-go="library"><span class="tile-ico" aria-hidden="true"><svg class="ico"><use href="#i-books"/></svg></span><strong>My library</strong><span class="sub">Everything you've saved</span></button>
+      </div>
+      <p class="privacy-note"><svg aria-hidden="true" class="ico ico-s"><use href="#i-lock"/></svg> Imported quizzes stay in this browser. Live questions and answers are encrypted end to end; only nicknames and points are kept on the server, for 7 days.</p>
+    </div>
+    <div id="recentBoards" hidden></div>
+    <div>
+      <div class="head-row tight"><h2>Recent quizzes</h2><button class="text-button" data-go="library">View all</button></div>
+      <div class="quiz-grid" id="recentQuizzes"></div>
+      <div class="empty" id="dashboardEmpty"><span class="empty-ico" aria-hidden="true"><svg class="ico"><use href="#i-folder"/></svg></span><p>Nothing saved yet. Quizzes you save stay in this browser and open without a connection.</p><button class="button button-primary" data-go="make">Write your first quiz</button></div>
+    </div>
+  </div>
+</section>
+
+<section class="view" data-view-panel="make">
+  <div id="makeChooser">
+    <p style="margin:0 0 16px"><button class="back-button" data-back>← Back</button></p>
+  <div class="head-row"><h1>Let's make something new</h1></div>
+    <h2 class="make-group-title">Quizzes &amp; Live Games</h2>
+    <div class="quiz-grid">
+      <button class="quiz-card pick" data-make="build"><span class="pick-ico" aria-hidden="true"><svg class="ico"><use href="#i-wrench"/></svg></span><h3>Build it here</h3><p>Type each question and tick the right answer.</p></button>
+      <button class="quiz-card pick" data-make="example"><span class="pick-ico" aria-hidden="true"><svg class="ico"><use href="#i-puzzle"/></svg></span><h3>Multiple-choice example</h3><p>A short quiz to edit.</p></button>
+      <button class="quiz-card pick" data-make="tf"><span class="pick-ico" aria-hidden="true"><svg class="ico"><use href="#i-scale"/></svg></span><h3>True or false</h3><p>Two options per question, 15 seconds each.</p></button>
+      <button class="quiz-card pick" data-make="passage"><span class="pick-ico" aria-hidden="true"><svg class="ico"><use href="#i-books"/></svg></span><h3>Passage</h3><p>A reading text, then questions about it.</p></button>
+    </div>
+    <h2 class="make-group-title">Exams &amp; Uni Study</h2>
+    <div class="quiz-grid">
+      <button class="quiz-card pick" data-make="uni-ticket"><span class="pick-ico" aria-hidden="true"><svg class="ico"><use href="#i-brain"/></svg></span><h3>Uni Ticket Defense</h3><p>Write-your-answer uni exam mode: offline smart key-point grader, step-order check, Cloze &amp; FSRS.</p></button>
+      <button class="quiz-card pick" data-make="tickets"><span class="pick-ico" aria-hidden="true"><svg class="ico"><use href="#i-target"/></svg></span><h3>Exam tickets</h3><p>Uni ticket memorizer: 5-card ADHD sprints, hints &amp; smart re-queue.</p></button>
+      <button class="quiz-card pick" data-make="flashcards"><span class="pick-ico" aria-hidden="true"><svg class="ico"><use href="#i-brain"/></svg></span><h3>Flashcards</h3><p>Flip each card, then rate yourself.</p></button>
+    </div>
+    <h2 class="make-group-title">Classroom &amp; Files</h2>
+    <div class="quiz-grid">
+      <button class="quiz-card pick" data-make="lesson"><span class="pick-ico" aria-hidden="true"><svg class="ico"><use href="#i-pad"/></svg></span><h3>Lesson</h3><p>Slides you move through live, one at a time.</p></button>
+      <button class="quiz-card pick" data-make="text"><span class="pick-ico" aria-hidden="true"><svg class="ico"><use href="#i-note"/></svg></span><h3>Paste or write text</h3><p>Use the .txt or .md quiz format.</p></button>
+      <button class="quiz-card pick" data-make="import"><span class="pick-ico" aria-hidden="true"><svg class="ico"><use href="#i-tray"/></svg></span><h3>Import a file</h3><p>Open a .txt or .md file from this device.</p></button>
+    </div>
+    <p class="muted small" style="margin:24px 0 0">Making a quiz with AI? <button class="text-button" data-example-dl="md">Download example .md for AI</button> · <button class="text-button" data-make="import">Import .md</button></p>
+    <p style="margin-top:16px"><button class="text-button" id="makeContinue" hidden>Continue your draft</button></p>
+  </div>
+  <div id="makeEditor" hidden>
+    <h1 class="sr-only">Make a quiz</h1>
+    <div class="mk-bar">
+      <button class="icon-button" id="makeBack" type="button" aria-label="Back"><svg class="ico" aria-hidden="true"><use href="#i-chev-left"/></svg></button>
+      <label class="mk-title" id="bTitleWrap" for="bTitle"><span>Quiz title</span><input id="bTitle" maxlength="100" placeholder="e.g. IELTS vocabulary, week 1"></label>
+      <span class="mk-text-title" id="mkTextTitle" hidden>Editing the quiz file</span>
+      <div class="mk-bar-actions">
+        <label class="mk-time" id="bSecondsWrap" title="Time per question"><svg class="ico ico-s" aria-hidden="true"><use href="#i-clock"/></svg><span class="sr-only">Time per question</span><select id="bSeconds"><option value="0">No timer</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option><option value="45">45 seconds</option><option value="60">1 minute</option><option value="90">90 seconds</option><option value="120">2 minutes</option></select></label>
+        <button class="button mk-quiet" id="mdToggle" type="button" aria-pressed="false">Edit as text</button>
+        <button class="button mk-quiet" id="importButton" type="button">Import</button>
+        <button class="button gear-button" id="quizSettingsButton" type="button"><svg class="ico ico-s" aria-hidden="true"><use href="#i-sliders"/></svg>Settings</button>
+        <button class="button button-primary" id="saveButton" type="button">Save</button>
+      </div>
+      <input type="file" id="fileInput" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden><input type="file" id="imageInput" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+    </div>
+    <div id="builderPane" class="mk-layout">
+      <aside class="mk-rail" aria-label="Questions">
+        <div class="mk-rail-head"><strong>Questions</strong><span class="muted small" id="builderCount"></span></div>
+        <div class="mk-view seg-toggle" role="group" aria-label="How to show questions"><button type="button" data-mk-view="one" aria-pressed="true">One at a time</button><button type="button" data-mk-view="all" aria-pressed="false">All questions</button></div>
+        <ol class="mk-rail-list" id="builderRail"></ol>
+        <button class="mk-add" id="addQuestion" type="button">+ Add question</button>
+      </aside>
+      <div class="mk-main"><div id="builderQuestions"></div></div>
+    </div>
+    <div id="textPane" hidden>
+      <div class="actions" style="margin-bottom:12px"><button class="small-button" id="templateButton">Insert example</button><button class="small-button" id="clearEditorButton">Clear</button><button class="small-button" id="validateButton">Validate</button><button class="small-button" id="insertImageButton">Insert image</button></div>
+      <div class="editor-layout">
+        <div class="pane">
+          <div class="pane-head"><span id="editorFileName">untitled-quiz.md</span><span id="editorLineCount">0 lines</span></div>
+          <textarea id="markdownInput" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Quiz text editor" placeholder="Paste or import a .md quiz file…"></textarea>
+          <div class="pane-head" style="border-top:1px solid var(--line);border-bottom:0"><span id="validationStatus">Ready for your content</span><span>UTF-8</span></div>
+        </div>
+        <aside class="pane">
+          <div class="pane-head"><strong id="previewTitle">Untitled quiz</strong><span id="previewCount">0 questions</span></div>
+          <div class="preview-body" id="previewBody"></div>
+        </aside>
+      </div>
+      <div class="actions" style="margin-top:12px"><button class="small-button" data-make="import">Import .md</button><button class="small-button" data-example-dl="md">Download example .md for AI</button></div>
+    </div>
+    <div class="mk-foot">
+      <span class="mk-foot-note">Ready to use?</span>
+      <button class="button" id="playLocalButton" type="button">Play locally</button>
+      <button class="button" id="homeworkQuickButton" type="button">Give as homework</button>
+      <button class="button button-primary" id="hostButton" type="button">Host live quiz</button>
+    </div>
+    <div class="editor-message" id="editorMessage" role="status" aria-live="polite"></div>
+  </div>
+</section>
+
+<dialog id="quizSettingsDialog" class="quiz-settings-dialog qs-dialog" aria-labelledby="qsTitle">
+  <div class="dialog-head">
+    <div class="qs-head-text"><h2 id="qsTitle">Quiz settings</h2><p class="qs-summary" id="qsSummary"></p></div>
+    <button class="button button-primary" id="quizSettingsClose" type="button">Done</button>
+  </div>
+  <div class="dialog-body qs-body">
+    <div class="qs-presets" data-quiz-only>
+      <p class="qs-presets-title">Start from a ready setup</p>
+      <div class="qs-preset-grid" role="group" aria-label="Ready setups">
+        <button type="button" class="qs-preset" data-qs-preset="game"><strong>Quick game</strong><span>Points for speed, streaks, shuffled.</span></button>
+        <button type="button" class="qs-preset" data-qs-preset="test"><strong>Class test</strong><span>1 point each, answers at the end.</span></button>
+        <button type="button" class="qs-preset" data-qs-preset="exam"><strong>Exam</strong><span>Exam screen, answers at the end, no effects.</span></button>
+        <button type="button" class="qs-preset" data-qs-preset="study"><strong>Practise</strong><span>No timer; missed questions come back.</span></button>
+      </div>
+    </div>
+    <div class="qs-main">
+      <div class="qs-tabs" role="tablist" aria-label="Settings sections" aria-orientation="vertical">
+        <button type="button" role="tab" id="qsTab-basics" data-qs-tab="basics" aria-controls="qsPanel-basics" aria-selected="true" data-quiz-only>Basics</button>
+        <button type="button" role="tab" id="qsTab-timing" data-qs-tab="timing" aria-controls="qsPanel-timing" aria-selected="false" tabindex="-1" data-quiz-only>Timing</button>
+        <button type="button" role="tab" id="qsTab-points" data-qs-tab="points" aria-controls="qsPanel-points" aria-selected="false" tabindex="-1" data-quiz-only>Points</button>
+        <button type="button" role="tab" id="qsTab-exam" data-qs-tab="exam" aria-controls="qsPanel-exam" aria-selected="false" tabindex="-1" data-quiz-only>Exam</button>
+        <button type="button" role="tab" id="qsTab-live" data-qs-tab="live" aria-controls="qsPanel-live" aria-selected="false" tabindex="-1">Live room</button>
+        <button type="button" role="tab" id="qsTab-homework" data-qs-tab="homework" aria-controls="qsPanel-homework" aria-selected="false" tabindex="-1">Homework</button>
+      </div>
+      <div class="qs-panels">
+        <section class="qs-panel" role="tabpanel" id="qsPanel-basics" aria-labelledby="qsTab-basics">
+          <div id="quizTimingFields">
+            <div class="qs-row"><div class="qs-lab"><label for="bShuffleQ">Shuffle questions</label><span>Each player gets a different order.</span></div><input type="checkbox" class="qs-switch" role="switch" id="bShuffleQ"></div>
+            <div class="qs-row"><div class="qs-lab"><label for="bShuffleO">Shuffle answers</label><span>Mixes the order of A, B, C and D.</span></div><input type="checkbox" class="qs-switch" role="switch" id="bShuffleO"></div>
+            <div class="qs-row"><div class="qs-lab"><label for="bRevealEnd">Show right answers only at the end</label><span>No right or wrong after each question.</span></div><input type="checkbox" class="qs-switch" role="switch" id="bRevealEnd"></div>
+            <div class="qs-row" id="bPickWrap"><div class="qs-lab"><label for="bPick">Questions per play</label><span id="bPickNote"></span></div><input type="number" id="bPick" min="1" max="1000" step="1" inputmode="numeric" placeholder="All questions" aria-describedby="bPickNote"></div>
+            <div class="qs-row"><div class="qs-lab"><label for="bAdhdMode">Practise until learned</label><span>5 questions at a time; missed ones come back until they are right. Works solo, as homework and live.</span></div><input type="checkbox" class="qs-switch" role="switch" id="bAdhdMode"></div>
+          </div>
+        </section>
+        <section class="qs-panel" role="tabpanel" id="qsPanel-timing" aria-labelledby="qsTab-timing" hidden>
+          <div class="qs-row"><div class="qs-lab"><label for="bCountdown">Countdown before each question</label><span>3, 2, 1 before the question shows.</span></div><select id="bCountdown"><option value="0">Off</option><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option></select></div>
+          <div class="qs-row"><div class="qs-lab"><label for="bPause">Go to the next question</label></div><select id="bPause"><option value="0">When the host or player clicks Next</option><option value="3">After 3 seconds</option><option value="5">After 5 seconds</option><option value="10">After 10 seconds</option><option value="15">After 15 seconds</option><option value="30">After 30 seconds</option><option value="60">After 1 minute</option></select></div>
+          <div class="qs-row"><div class="qs-lab"><label for="bAnimation">Animation</label><span>Pick one for everyone, or let each player keep their own.</span></div><select id="bAnimation"><option value="">Each player&#39;s own setting</option></select></div>
+        </section>
+        <section class="qs-panel" role="tabpanel" id="qsPanel-points" aria-labelledby="qsTab-points" hidden>
+          <div class="qs-row qs-row-top"><div class="qs-lab"><label for="bRedemption">Redemption questions</label><span>At the end, players get another try at questions they missed: 1, plus 1 for every 15 questions (3 at most). A right answer wins back the question's points. Works in solo play, homework and student-paced live rooms.</span></div><input type="checkbox" class="qs-switch" role="switch" id="bRedemption"></div>
+          <div id="roomGame" class="qs-game">
+            <div class="game-points" id="gPoints">
+            <strong>Points for every question</strong>
+            <div class="game-presets" role="group" aria-label="Point presets">
+              <button type="button" class="after-btn" data-g="preset:game"><strong>Game</strong><span>500 right + up to 500 for speed</span></button>
+              <button type="button" class="after-btn" data-g="preset:test"><strong>Simple test</strong><span>1 point per right answer</span></button>
+              <button type="button" class="after-btn" data-g="preset:negative"><strong>Negative marking</strong><span>+4 right, −1 wrong</span></button>
+              <button type="button" class="after-btn" data-g="preset:partial"><strong>Partial credit</strong><span>10 each, share for partly right</span></button>
+            </div>
+            <details class="qs-more"><summary>Change the numbers</summary><div class="points-grid">
+              <label><span>Right answer</span><input type="number" inputmode="numeric" min="0" max="10000" step="1" data-pt="correct" aria-label="Points for a right answer"></label>
+              <label><span>Speed bonus, up to</span><input type="number" inputmode="numeric" min="0" max="10000" step="1" data-pt="speed" aria-label="Most extra points for a fast answer"></label>
+              <label><span>Wrong answer: minus</span><input type="number" inputmode="numeric" min="0" max="10000" step="1" data-pt="wrong" aria-label="Points taken away for a wrong answer"></label>
+              <label><span>No answer: minus</span><input type="number" inputmode="numeric" min="0" max="10000" step="1" data-pt="blank" aria-label="Points taken away when there is no answer"></label>
+            </div>
+            <label class="check-row"><input type="checkbox" data-pt="partial"><span>Partial credit on select-all questions (right picks minus wrong picks, as a share of the points)</span></label>
+            </details>
+            <div class="game-note" id="gPointsNote"></div>
+          </div>
+          <h3 class="qs-subtitle">Streaks and power-ups</h3>
+          <p class="game-help">Players start with the uses below and can arm power-ups before they answer. Power-ups change points only, never accuracy.</p>
+          <div class="game-row"><div><strong>Answer streak bonus</strong><div class="game-note" id="gStreakNote"></div></div><button type="button" class="toggle-btn" id="gStreakOn" data-g="streak" aria-pressed="false">Off</button></div>
+          <div class="game-row" data-needs="streak"><span>Bonus per answer in a row</span><span class="stepper"><button type="button" class="step-btn" data-g="step-" aria-label="Decrease bonus per answer">&minus;</button><output id="gStep">+50</output><button type="button" class="step-btn" data-g="step+" aria-label="Increase bonus per answer">+</button></span></div>
+          <div class="game-row" data-needs="streak"><span>Stops growing at</span><span class="stepper"><button type="button" class="step-btn" data-g="cap-" aria-label="Decrease streak cap">&minus;</button><output id="gCap">5 in a row</output><button type="button" class="step-btn" data-g="cap+" aria-label="Increase streak cap">+</button></span></div>
+          <div class="game-row"><span>Uses of each power-up, per player</span><span class="stepper"><button type="button" class="step-btn" data-g="uses-" aria-label="Fewer uses">&minus;</button><output id="gUses">1</output><button type="button" class="step-btn" data-g="uses+" aria-label="More uses">+</button></span></div>
+          <div class="game-row" data-needs="boost"><span>Boost multiplier</span><span class="stepper"><button type="button" class="step-btn" data-g="mult-" aria-label="Lower boost multiplier">&minus;</button><output id="gMult">&times;2</output><button type="button" class="step-btn" data-g="mult+" aria-label="Raise boost multiplier">+</button></span></div>
+          <div class="game-row"><span><svg class="ico ico-s"><use href="#i-boost"/></svg> <strong>Boost</strong> multiplies one correct answer</span><button type="button" class="toggle-btn" id="gBoost" data-g="boost" aria-pressed="false">Off</button></div>
+          <div class="game-row"><span><svg class="ico ico-s"><use href="#i-shield"/></svg> <strong>Shield</strong> a wrong answer keeps the streak</span><button type="button" class="toggle-btn" id="gShield" data-g="shield" aria-pressed="false">Off</button></div>
+          <div class="game-row"><span><svg class="ico ico-s"><use href="#i-bolt"/></svg> <strong>Speed Lock</strong> counts one answer as instant</span><button type="button" class="toggle-btn" id="gSpeed" data-g="speed" aria-pressed="false">Off</button></div>
+          <div class="game-after"><strong>After each answer</strong>
+            <button type="button" class="after-btn on" data-g="after:review" aria-pressed="true"><strong>Review</strong><span>The answer is marked and explained. The player taps Next.</span></button>
+            <button type="button" class="after-btn" data-g="after:quick" aria-pressed="false"><strong>Quick</strong><span>No pause. Right shows green, a mistake red, then the next question starts.</span></button>
+            <button type="button" class="after-btn" data-g="after:student" aria-pressed="false"><strong>Student chooses</strong><span>Each player picks Review or Quick on their own screen.</span></button>
+            <div class="game-note">Student-paced rooms, homework and solo play: Review waits for the player's Next. Host-paced room: Review keeps your break setting (or your Next button), Quick moves on after 2 seconds.</div>
+          </div>
+            <div class="game-md"><div class="fb-label">IN YOUR QUIZ FILE (.md)</div><pre id="gMd"></pre><button type="button" class="button" id="gApply">Add to quiz file</button><div class="game-note">The live room uses the settings above. Add them to the file so solo play and homework use them too. Scoring runs in the host&rsquo;s browser; the hub relays sealed messages and keeps only the nickname and points leaderboard, for 7 days.</div></div>
+          </div>
+        </section>
+        <section class="qs-panel" role="tabpanel" id="qsPanel-exam" aria-labelledby="qsTab-exam" hidden>
+          <div class="qs-row"><div class="qs-lab"><label for="bDesign">Exam screen</label><span>A calm screen with a question list and no game effects.</span></div><select id="bDesign"><option value="">Off (game screen)</option><option value="exam">Exam, light</option><option value="exam-night">Exam, dark</option></select></div>
+          <div class="qs-row" hidden><div class="qs-lab"><label for="bExamMinutes">Time for the whole exam</label></div><select id="bExamMinutes" style="width:100%"><option value="0">Time per question × questions</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">60 minutes</option><option value="90">90 minutes</option><option value="120">2 hours</option><option value="180">3 hours</option></select></div>
+          <div class="qs-row" hidden id="bExamPoolWrap"><div class="qs-lab"><label for="bExamPool">Which questions</label></div><select id="bExamPool" style="width:100%"><option value="precise">Precise (by answer count)</option><option value="random">Random from pool</option></select></div>
+          <div id="bExamMixWrap" hidden>
+        <div class="builder-meta compact" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+          <div><label class="field" for="bExamMix1" style="margin-top:0">1 answer</label><input type="number" id="bExamMix1" min="0" max="1000" step="1" inputmode="numeric" value="10" style="width:100%" aria-describedby="bExamMixNote"></div>
+          <div><label class="field" for="bExamMix2" style="margin-top:0">2 answers</label><input type="number" id="bExamMix2" min="0" max="1000" step="1" inputmode="numeric" value="5" style="width:100%" aria-describedby="bExamMixNote"></div>
+          <div><label class="field" for="bExamMix3" style="margin-top:0">3 answers</label><input type="number" id="bExamMix3" min="0" max="1000" step="1" inputmode="numeric" value="5" style="width:100%" aria-describedby="bExamMixNote"></div>
+        </div>
+        <p class="muted" id="bExamMixNote" style="margin:6px 0 0;font-size:13px"></p>
+      </div>
+          <details class="game-setup" id="bExamModesWrap" hidden>
+        <summary>More exam options <span class="muted small">exam rule, grades, topics, parts</span></summary>
+        <div class="dialog-stack" style="margin-top:10px">
+          <div class="builder-meta compact">
+            <div><label class="field" for="bExamRule" style="margin-top:0">Exam play rule</label><select id="bExamRule" style="width:100%"><option value="standard">Standard exam (reveal at end)</option><option value="timebank">Time-Bank (chess clock)</option><option value="survival">Survival (lives)</option></select></div>
+            <div id="bExamLivesWrap" hidden><label class="field" for="bExamLives" style="margin-top:0">Lives</label><input type="number" id="bExamLives" min="1" max="20" step="1" value="3" style="width:100%"></div>
+          </div>
+          <div class="builder-meta compact" id="bExamBankWrap" style="grid-template-columns:repeat(3,minmax(0,1fr))" hidden>
+            <div><label class="field" for="bExamBankStart" style="margin-top:0">Start (sec)</label><input type="number" id="bExamBankStart" min="10" max="3600" step="5" value="90" style="width:100%"></div>
+            <div><label class="field" for="bExamBankBonus" style="margin-top:0">Correct (+sec)</label><input type="number" id="bExamBankBonus" min="0" max="120" step="1" value="10" style="width:100%"></div>
+            <div><label class="field" for="bExamBankPenalty" style="margin-top:0">Wrong (-sec)</label><input type="number" id="bExamBankPenalty" min="0" max="120" step="1" value="5" style="width:100%"></div>
+          </div>
+          <div class="builder-meta compact">
+            <div><label class="field" for="bExamSmart" style="margin-top:0">Smart coverage</label><select id="bExamSmart" style="width:100%"><option value="off">Off (fresh random draw)</option><option value="norepeat">No-repeat cycles (cover whole pool)</option><option value="ratio">Custom unseen / missed / review %</option></select></div>
+            <div style="display:flex;align-items:flex-end"><button type="button" class="small-button" id="bExamResetMem">Reset exam memory</button></div>
+          </div>
+          <div class="builder-meta compact" id="bExamRatioWrap" style="grid-template-columns:repeat(3,minmax(0,1fr))" hidden>
+            <div><label class="field" for="bExamRatio1" style="margin-top:0">Unseen %</label><input type="number" id="bExamRatio1" min="0" max="100" step="5" value="50" style="width:100%"></div>
+            <div><label class="field" for="bExamRatio2" style="margin-top:0">Missed %</label><input type="number" id="bExamRatio2" min="0" max="100" step="5" value="30" style="width:100%"></div>
+            <div><label class="field" for="bExamRatio3" style="margin-top:0">Review %</label><input type="number" id="bExamRatio3" min="0" max="100" step="5" value="20" style="width:100%"></div>
+          </div>
+          <label class="check-row"><input type="checkbox" id="bExamGrading"><span>Custom university / certification grading (points, pass %, grade bands)</span></label>
+          <div id="bExamGradingFields" hidden>
+            <div class="builder-meta compact" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+              <div><label class="field" for="bExamPts1" style="margin-top:0">1-ans pts</label><input type="number" id="bExamPts1" min="0" max="1000" step="0.5" value="1" style="width:100%"></div>
+              <div><label class="field" for="bExamPts2" style="margin-top:0">2-ans pts</label><input type="number" id="bExamPts2" min="0" max="1000" step="0.5" value="2" style="width:100%"></div>
+              <div><label class="field" for="bExamPts3" style="margin-top:0">3-ans pts</label><input type="number" id="bExamPts3" min="0" max="1000" step="0.5" value="3" style="width:100%"></div>
+            </div>
+            <div class="builder-meta compact" style="margin-top:8px">
+              <div><label class="field" for="bExamPenalty" style="margin-top:0">Wrong-answer penalty (pts)</label><input type="number" id="bExamPenalty" min="0" max="1000" step="0.25" value="0" style="width:100%"></div>
+              <div><label class="field" for="bExamPass" style="margin-top:0">Pass threshold (%)</label><input type="number" id="bExamPass" min="0" max="100" step="1" value="70" style="width:100%"></div>
+            </div>
+            <label class="check-row" style="margin-top:8px"><input type="checkbox" id="bExamPartial"><span>Allow partial credit on multi-answer questions</span></label>
+            <div style="margin-top:8px"><label class="field" for="bExamGrades" style="margin-top:0">Grade bands (min%:label)</label><input type="text" id="bExamGrades" placeholder="90:A, 80:B, 70:C, 60:D, 0:F" style="width:100%"></div>
+          </div>
+          <div><label class="field" for="bExamTopics" style="margin-top:0">Topic-quota blueprint (Topic:count)</label><input type="text" id="bExamTopics" placeholder="e.g. Cardio:6, Neuro:7, Pharm:7" style="width:100%" aria-describedby="bExamTopicsNote"><p class="muted" id="bExamTopicsNote" style="margin:6px 0 0;font-size:13px"></p></div>
+          <label class="check-row"><input type="checkbox" id="bExamConfidence"><span>Confidence-weighted answers (Sure / Unsure / Guess)</span></label>
+          <div id="bExamConfWrap" hidden><label class="field" for="bExamConfWeights" style="margin-top:0">Confidence multipliers (Sure ok/bad, Unsure ok/bad, Guess ok/bad)</label><input type="text" id="bExamConfWeights" placeholder="2, -1, 1, 0, 0.5, 0" style="width:100%"></div>
+          <div id="bExamStagesWrap">
+            <label class="field" for="bExamStages" style="margin-top:0">Staged exam sections (Name:count:minutes)</label>
+            <input type="text" id="bExamStages" placeholder="e.g. Part 1:10:10, Part 2:10:20" style="width:100%">
+            <label class="check-row" style="margin-top:6px"><input type="checkbox" id="bExamStageLock" checked><span>Lock completed stages (no going back)</span></label>
+          </div>
+        </div>
+      </details>
+          <p class="qs-hint" id="qsExamHint">Turn on the exam screen to see the exam options.</p>
+        </section>
+        <section class="qs-panel" role="tabpanel" id="qsPanel-live" aria-labelledby="qsTab-live" hidden>
+          <div id="roomModes" data-quiz-only>
+            <div class="qs-row"><div class="qs-lab"><label for="roomPacing">Who sets the pace</label></div><select id="roomPacing"><option value="host">Teacher, everyone together</option><option value="student">Each student at their own speed</option></select></div>
+            <div class="qs-row"><div class="qs-lab"><label for="roomClass">Class list</label><span>Students pick their name and type their personal code, so nobody joins under someone else's name. Make classes in the Classes tab.</span></div><select id="roomClass"><option value="">None: students type any name</option></select></div>
+            <div class="qs-row"><div class="qs-lab"><label for="roomTeams">Teams</label></div><select id="roomTeams"><option value="0">No teams</option><option value="2">2 teams</option><option value="3">3 teams</option><option value="4">4 teams</option><option value="5">5 teams</option><option value="6">6 teams</option></select></div>
+          </div>
+          <div class="qs-row"><div class="qs-lab"><label for="roomExpires">Room stays open until</label><span>3 days at most.</span></div><input type="datetime-local" id="roomExpires"></div>
+          <div class="qs-panel-actions"><button class="button button-primary" id="dialogHostButton" type="button">Host live quiz</button></div>
+        </section>
+        <section class="qs-panel" role="tabpanel" id="qsPanel-homework" aria-labelledby="qsTab-homework" hidden>
+          <div id="homeworkRow">
+            <div class="qs-row"><div class="qs-lab"><label for="hwDue">Due date</label><span>Up to 2 weeks ahead.</span></div><input type="datetime-local" id="hwDue"></div>
+            <div class="qs-row"><div class="qs-lab"><label for="hwPractice">Unlimited tries</label><span>Students can try as often as they like; their best score counts.</span></div><input type="checkbox" class="qs-switch" role="switch" id="hwPractice"></div>
+            <details class="hw-anticheat" id="hwAntiCheat">
+          <summary><strong>Anti-cheat (optional)</strong> <span class="muted small" id="hwAntiCheatState">off: students type any name</span></summary>
+          <p class="muted small">Leave this closed for everyday homework. Turn things on when the marks matter.</p>
+          <div><label class="field" for="hwClass" style="margin-top:0">Who does it</label><select id="hwClass" style="width:100%"><option value="">Anyone with the link (students type any name)</option></select><span class="muted small">To know exactly who did what, make a class on the Homework page first.</span></div>
+          <label class="check-row"><input type="checkbox" id="hwLock"><span><strong>One phone per student</strong> (needs a class). Each student's code belongs to the phone or computer they use first. Nobody is ever blocked: if the code is used on another device, the work still counts and you see a flag, so handing in for a friend shows up.</span></label>
+          <label class="check-row"><input type="checkbox" id="hwGraded"><span><strong>Check answers on the server.</strong> The right answers are not in the student link, so nobody can peek; students see them after the due date. Needs internet.</span></label>
+        </details>
+            <div class="qs-panel-actions"><button class="button button-primary" id="homeworkButton" type="button">Assign as homework</button></div>
+          </div>
+          <p class="qs-hint" id="qsHomeworkHint" hidden>Homework works for quizzes and reading passages.</p>
+        </section>
+      </div>
+    </div>
+  </div>
+  <div class="qs-foot"><span class="qs-defaults" data-quiz-only><button class="small-button" id="qsSaveDefaults" type="button">Use these settings for my new quizzes</button><button class="link-button" id="qsResetDefaults" type="button" hidden>Back to standard settings</button></span><span class="muted small">Quiz file</span><button class="small-button" id="downloadButton" type="button">Download .md</button><button class="small-button" id="downloadTextButton" type="button">Download .txt</button></div>
+</dialog>
+
+<section class="view" data-view-panel="join">
+  <div style="max-width:520px;margin:0 auto 16px"><button class="back-button" data-back>← Back</button></div>
+  <form class="panel" id="joinForm" style="max-width:520px;margin:0 auto">
+    <h1>Join a quiz</h1>
+    <p class="muted">Scan the host's QR code with your phone camera, or open the join link they send you. On a classroom Wi-Fi hub the code alone also works.</p>
+    <div><label class="field" for="roomCode">Join link (or code)</label><input class="code-input" id="roomCode" name="roomCode" style="width:100%" placeholder="Paste the join link" autocomplete="off" autocapitalize="off" spellcheck="false" required></div>
+    <div><label class="field" for="playerName">Your name</label><input id="playerName" name="playerName" style="width:100%" maxlength="24" placeholder="e.g. Alex" value="Player" required></div>
+    <button class="button button-primary" type="submit">Join room</button>
+    <div id="joinMessage" class="inline-message" role="status"></div>
+  </form>
+</section>
+
+<section class="view" data-view-panel="library">
+  <p style="margin:0 0 16px"><button class="back-button" data-back>← Back</button></p>
+  <div class="head-row"><div><h1>My library</h1><p class="lead">Saved in this browser. Export your files whenever you like.</p></div><div class="actions"><button class="button" data-go="make">New quiz</button><button class="button button-primary" id="libraryImportButton">Import file</button></div></div>
+  <div class="library-bar"><input id="librarySearch" type="search" placeholder="Search your quizzes" aria-label="Search quizzes"><span class="muted small" id="libraryTotal">0 quizzes</span></div>
+  <div class="quiz-grid" id="libraryQuizzes"></div>
+  <div class="empty" id="libraryEmpty"><strong>No quizzes saved yet</strong><button class="button button-primary" data-go="make">Create a quiz</button></div>
+</section>
+
+<section class="view" data-view-panel="classes">
+  <div style="max-width:960px;margin:0 auto" id="classesStage"></div>
+</section>
+<section class="view" data-view-panel="gallery">
+  <p style="margin:0 0 16px"><button class="back-button" data-back>← Back</button></p>
+  <div class="head-row"><div><h1>Gallery</h1><p class="lead">Quizzes people chose to publish for everyone. Open one to play it, save it or download it.</p></div></div>
+  <div id="galleryStage"></div>
+</section>
+
+<section class="view" data-view-panel="shared">
+  <p style="margin:0 0 16px"><button class="back-button" data-back>← Back</button></p>
+  <div id="sharedStage"></div>
+</section>
+
+<dialog id="moveDialog" class="quiz-settings-dialog" aria-labelledby="moveTitle">
+  <div class="dialog-head"><h2 id="moveTitle">Move to another device</h2><button class="small-button" id="moveClose" type="button">Close</button></div>
+  <div class="dialog-body" id="moveBody"></div>
+</dialog>
+
+<dialog id="shareDialog" class="quiz-settings-dialog" aria-labelledby="shareTitle">
+  <div class="dialog-head"><h2 id="shareTitle">Share quiz</h2><button class="small-button" id="shareCancel" type="button">Close</button></div>
+  <div class="dialog-body" id="shareBody"></div>
+</dialog>
+
+<section class="view" data-view-panel="settings">
+  <div class="settings">
+    <p style="margin:0"><button class="back-button" data-back>← Back</button></p>
+    <h1>Settings</h1>
+    <section>
+      <h2 class="section-title"><label for="langSelect">Language</label></h2>
+      <p class="muted small" style="margin-bottom:12px">Changes the app's buttons and messages. Your quizzes stay in the language you wrote them in.</p>
+      <select id="langSelect" style="max-width:320px;width:100%"><option value="en">English</option></select>
+    </section>
+    <section>
+      <div class="head-row tight"><h2 class="section-title" style="margin:0">Study vibes</h2><button class="small-button" id="vibeResetButton" type="button">Reset defaults</button></div>
+      <p class="muted small" style="margin-bottom:12px">One-tap presets that tune theme, font, layout, motion and sound for how you study.</p>
+      <div class="vibe-grid">
+        <button class="vibe-card" type="button" data-vibe="cram"><strong>2 AM Cram</strong><span>Dark Midnight, calm list, soft lo-fi, motion off.</span></button>
+        <button class="vibe-card" type="button" data-vibe="arcade"><strong>Arcade Classroom</strong><span>Playful colors, Arcade motion, 8-bit chiptune, 2×2 tiles.</span></button>
+        <button class="vibe-card" type="button" data-vibe="exam"><strong>Exam Simulator</strong><span>Clean paper look, book serif, single-column list, silent.</span></button>
+        <button class="vibe-card" type="button" data-vibe="adhd"><strong>ADHD Focus</strong><span>Wide-spaced large text, exam list, hidden timer, minimal chimes.</span></button>
+      </div>
+    </section>
+    <section>
+      <h2 class="section-title">Appearance &amp; sound</h2>
+      <div class="row"><div><strong>Themes and animations</strong><p id="packSummary">Default theme, animations off.</p></div><button class="button" id="openPacksButton">Browse</button></div>
+      <div class="row">
+        <div><strong>Sound effects</strong><p id="soundNote">Off. Nothing is downloaded.</p></div>
+        <div class="sound-controls">
+          <select id="soundProfile" aria-label="Sound profile"><option value="off">Off</option><option value="minimal">Crisp Minimal</option><option value="chiptune">8-bit Chiptune</option><option value="lofi">Soft Lo-fi</option></select>
+          <div class="sound-vol-wrap" id="soundVolWrap" hidden><input type="range" id="soundVolume" min="10" max="100" step="10" value="70" aria-label="Sound volume"><button class="small-button" id="soundTestButton" type="button">Test</button></div>
+        </div>
+      </div>
+    </section>
+    <section>
+      <h2 class="section-title">Reading &amp; focus comfort</h2>
+      <div class="row"><div><strong>Font style</strong><p>Applies to your device only, even in live rooms.</p></div><select id="comfortFont" aria-label="Font style"><option value="sans">Clean Sans (default)</option><option value="serif">Book Serif</option><option value="mono">Code Mono</option><option value="wide">Wide-spaced (dyslexia-friendly)</option></select></div>
+      <div class="row"><div><strong>Text size</strong><p>Scale questions and answer choices for comfortable reading.</p></div><select id="comfortText" aria-label="Text size"><option value="normal">Normal (100%)</option><option value="large">Large (112%)</option><option value="xl">Extra large (124%)</option></select></div>
+      <div class="row"><div><strong>Answer layout</strong><p>Choose how answer buttons are arranged on your screen.</p></div><select id="comfortLayout" aria-label="Answer layout"><option value="tiles">2×2 Big Tiles (default)</option><option value="list">Single-column Exam List</option><option value="compact">Compact Grid</option></select></div>
+      <div class="row"><div><strong>Extra time</strong><p>More seconds for every question when you practise on your own. Homework uses the extra time your teacher set; live games use the host's timer.</p></div><select id="comfortExtraTime" aria-label="Extra time"><option value="0">No extra time</option><option value="50">50% more</option><option value="100">Twice as long</option></select></div>
+      <div class="row"><div><strong>Hide countdown timer</strong><p>Hides the ticking timer chip to reduce test anxiety. The round timer still runs quietly.</p></div><label class="check-row"><input type="checkbox" id="comfortHideTimer"><span>Hide timer</span></label></div>
+    </section>
+    <section>
+      <h2 class="section-title">Storage and privacy</h2>
+      <div class="row"><div><strong id="storageCount">0 quizzes stored</strong><p id="storageNote">Checking browser storage…</p></div><button class="button button-danger-soft" id="clearLibraryButton">Clear library</button></div>
+      <div class="row"><div><strong>Backup</strong><p id="backupNote">Save every quiz and its images as one .json file. Restore it on any device.</p></div><div class="actions"><button class="button" id="exportBackupButton">Export backup</button><button class="button" id="importBackupButton">Import backup</button><input type="file" id="backupFileInput" accept=".json,application/json" hidden></div></div>
+      <div class="row" id="autoBackupRow"><div><strong>Automatic backup</strong><p>Loading…</p></div></div>
+      <div class="row"><div><strong>Move to another device</strong><p>Copy your quizzes, pictures, homework (with your teacher keys), classes and practice history to another phone or computer with a one-time link or QR code. Do this before you start using a second computer. The copy is encrypted in this browser; the key is only in the link, and the server copy is deleted as soon as it is opened (or after 30 days).</p></div><div class="actions"><button class="button" id="moveSendButton">Send to another device</button></div></div>
+      <div class="row"><div><strong>Forget this device</strong><p>For shared school computers: removes all your quizzes, homework, classes and teacher keys from this browser. Send them to your own device first.</p></div><button class="button button-danger-soft" id="forgetDeviceButton">Forget this device</button></div>
+      <div class="row"><div><strong>Live room encryption</strong><p>Imported quizzes stay in this browser. In a live room, questions and answers are encrypted in the host's browser with a key that only lives in the join link, after the #. Browsers never send that part to a server, so the hub cannot read the quiz. It can still see the room code and player names. On a plain http Wi-Fi hub, browsers disable encryption, and the hub is the host's own computer.</p></div></div>
+    </section>
+    <section id="about">
+      <h2 class="section-title">About</h2>
+      <!-- Required credit (NOTICE, term 1): keep it visible in every copy and modified version. -->
+      <div class="row"><div><strong translate="no">SkimQuiz</strong>
+        <p>Made as a university project.</p>
+        <p><strong>Using it with your class?</strong> Tell the author on GitHub, or sign a short letter of support. It shows the project is used in real schools and helps it keep going.</p>
+        <p><a href="https://github.com/svttx" rel="noopener" target="_blank">Say you use SkimQuiz</a></p>
+        <p>SkimQuiz is free software under the GNU AGPL-3.0. Schools and anyone else may host it and change it, as long as the link to the original source code stays visible and they share their own source code.</p>
+        <p><a href="https://github.com/svttx" rel="noopener" target="_blank">Source code and licence</a></p></div></div>
+    </section>
+  </div>
+</section>
+
+<section class="view" data-view-panel="packs">
+  <div class="settings packs-page">
+    <p style="margin:0"><button class="back-button" data-back>← Back</button></p>
+    <h1>Themes and animations</h1>
+    <section><h2 class="section-title">Themes</h2><p class="muted" id="packThemeNote">Default downloads nothing. A theme is fetched only when you pick it and removed from this browser when you go back to Default.</p><div class="pack-grid" id="packGridTheme"></div></section>
+    <section><h2 class="section-title">Animations</h2><p class="muted" id="packMotionNote">Off by default and downloads nothing. An animation is removed from this browser when you turn it off.</p><div class="pack-grid" id="packGridMotion"></div></section>
+  </div>
+</section>
+
+<section class="view" data-view-panel="board">
+  <div id="boardStage" style="max-width:720px;margin:0 auto"></div>
+</section>
+
+<section class="view" data-view-panel="homework">
+  <div style="max-width:960px;margin:0 auto 16px"><button class="back-button" data-back>← Back</button></div>
+  <div id="homeworkStage" style="max-width:960px;margin:0 auto"></div>
+</section>
+
+<section class="view" data-view-panel="play">
+  <div class="play-top"><button class="back-button play-exit" id="exitPlayButton" aria-label="Exit quiz" title="Exit quiz"><span class="x-long">← Exit quiz</span><span class="x-short" aria-hidden="true">✕</span></button><span id="playModeLabel">Local practice</span></div>
+  <div id="playStage"></div>
+</section>
+<section class="view" data-view-panel="host">
+  <div class="play-top"><button class="back-button play-exit" id="exitHostButton" aria-label="Back to dashboard" title="Back to dashboard"><span class="x-long">← Back to dashboard</span><span class="x-short" aria-hidden="true">✕</span></button><span>Live host</span></div>
+  <div id="hostStage"></div>
+</section>
+<section class="view" data-view-panel="livePlayer">
+  <div class="play-top"><button class="back-button play-exit" id="exitLiveButton" type="button" aria-label="Leave game" title="Leave game"><span class="x-long">← Leave game</span><span class="x-short" aria-hidden="true">✕</span></button><span>Live room</span></div>
+  <div id="livePlayerStage"></div>
+</section>
+</main>
+<footer><span>This page loads from your browser's cache. The network is only used for live rooms.</span>
+  <!-- Required credit (NOTICE, term 1): keep this link to the original project visible in every copy and modified version. -->
+  <p class="app-credit"><span translate="no">SkimQuiz</span> · <a href="https://github.com/svttx" rel="noopener" target="_blank">Source code</a> <span translate="no">(AGPL-3.0)</span></p></footer>
+<dialog id="leaveDialog">
+  <h2>Save this draft?</h2>
+  <p class="muted" style="margin:8px 0 20px">It stays on this device as a .md file in your library, and you can finish it later.</p>
+  <div class="actions"><button class="button button-primary" id="leaveSave">Save draft</button><button class="button" id="leaveDiscard">Don't save</button><button class="button" id="leaveStay">Keep editing</button></div>
+</dialog>
+<div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true"></div>
+<script src="/js/00-loader.js"></script>
+</body>
+</html>

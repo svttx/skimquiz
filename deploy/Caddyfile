@@ -1,0 +1,12 @@
+# Replace with your domain. Caddy gets and renews the HTTPS certificate by itself.
+quiz.example.org {
+	encode zstd gzip
+	reverse_proxy skimquiz:8080
+}
+
+# School network without a public domain: use a local name and Caddy's own certificate authority,
+# then install Caddy's root certificate on the school's devices (see docs/SELF-HOSTING.md).
+# quiz.school.lan {
+# 	tls internal
+# 	reverse_proxy skimquiz:8080
+# }

@@ -1,0 +1,18 @@
+{
+  "name": "SkimQuiz — Fast by default",
+  "short_name": "SkimQuiz",
+  "description": "A fast, offline-first quiz platform powered by portable Markdown files.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f4f4",
+  "theme_color": "#ffffff",
+  "icons": [
+    {
+      "src": "/assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

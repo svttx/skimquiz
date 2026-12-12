@@ -1,0 +1,30 @@
+{
+  "name": "skimquiz",
+  "version": "0.2.0",
+  "description": "Free, offline-first quiz, homework and live-game app for classrooms. Markdown quizzes, no tracking.",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "author": "svttx (https://github.com/svttx)",
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "start": "node lan-hub.mjs",
+    "dev": "wrangler dev",
+    "lan": "node lan-hub.mjs",
+    "build": "node scripts/build.mjs",
+    "deploy": "node scripts/build.mjs && node scripts/check-compat.mjs && wrangler deploy --assets=dist",
+    "build:compat": "node scripts/build-compat.mjs",
+    "check:compat": "node scripts/check-compat.mjs",
+    "run:compat": "node scripts/build-compat.mjs && node scripts/check-compat.mjs --compat && wrangler dev --assets=dist-compat",
+    "lan:compat": "node scripts/build-compat.mjs && node scripts/check-compat.mjs --compat && node lan-hub.mjs --public=dist-compat",
+    "backup": "node scripts/backup.mjs",
+    "deploy:compat": "node scripts/build-compat.mjs && node scripts/check-compat.mjs --compat && wrangler deploy --assets=dist-compat",
+    "typecheck": "for f in public/js/*.js public/sw.js public/qr.js; do node --check $f || exit 1; done && node --check src/worker.js && node --check lan-hub.mjs && for f in scripts/*.mjs; do node --check $f || exit 1; done",
+    "lan:build": "node scripts/build.mjs && node lan-hub.mjs --public=dist"
+  },
+  "devDependencies": {
+    "wrangler": "^4.169.0"
+  }
+}
