@@ -5,12 +5,27 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '..');
-const inDir = (dir, ext) => fs.readdirSync(path.join(root, dir)).filter((f) => f.endsWith(ext)).map((f) => path.join(dir, f));
-const files = [...inDir('public/js', '.js'), 'public/sw.js', 'public/qr.js', 'src/worker.js', 'lan-hub.mjs', ...inDir('scripts', '.mjs')];
+const inDir = (dir, ext) =>
+  fs
+    .readdirSync(path.join(root, dir))
+    .filter(f => f.endsWith(ext))
+    .map(f => path.join(dir, f));
+const files = [
+  ...inDir('public/js', '.js'),
+  'public/sw.js',
+  'public/qr.js',
+  'src/worker.js',
+  'lan-hub.mjs',
+  ...inDir('scripts', '.mjs'),
+];
 let bad = 0;
 for (const file of files) {
-  try { execFileSync(process.execPath, ['--check', path.join(root, file)], { stdio: 'pipe' }); }
-  catch (error) { bad += 1; console.error(`${file}\n${String(error.stderr || error.message).trim()}\n`); }
+  try {
+    execFileSync(process.execPath, ['--check', path.join(root, file)], { stdio: 'pipe' });
+  } catch (error) {
+    bad += 1;
+    console.error(`${file}\n${String(error.stderr || error.message).trim()}\n`);
+  }
 }
 console.log(bad ? `${bad} of ${files.length} files have errors.` : `All ${files.length} files are valid JavaScript.`);
 process.exit(bad ? 1 : 0);

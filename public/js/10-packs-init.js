@@ -4,22 +4,69 @@
 // Theme and animation packs: plain .css files kept on the server. A pack is fetched only when picked and its copy is deleted on Default/Off.
 // Picking happens on the "packs" page (grid of cards with a .png preview each), opened from one button in Settings.
 const PACK_DEFAULTS = {
-  theme: { name: '', label: 'Default', note: 'Black and white, system font. Downloads nothing.', preview: '/packs/previews/default.png' },
+  theme: {
+    name: '',
+    label: 'Default',
+    note: 'Black and white, system font. Downloads nothing.',
+    preview: '/packs/previews/default.png',
+  },
   motion: { name: '', label: 'Off', note: 'No animations. Downloads nothing.', preview: '/packs/previews/off.png' },
 };
 const BUNDLED = [
-  { kind: 'theme', name: 'Classic', file: '/packs/classic.css', preview: '/packs/previews/classic.png', note: 'Previous default black and white skin with the Manrope font.' },
-  { kind: 'theme', name: 'Playful', file: '/packs/playful.css', preview: '/packs/previews/playful.png', note: 'Bold purple bar, chunky 3D buttons and colour-filled quiz tiles.' },
-  { kind: 'theme', name: 'Midnight', file: '/packs/midnight.css', preview: '/packs/previews/midnight.png', note: 'True black and soft white, easy on the eyes at night.' },
-  { kind: 'motion', name: 'Pop', file: '/packs/pop.css', preview: '/packs/previews/pop.png', note: 'Bouncy answer feedback and a pulsing countdown.' },
-  { kind: 'motion', name: 'Slide', file: '/packs/slide.css', preview: '/packs/previews/slide.png', note: 'Questions slide in and answers arrive one by one.' },
-  { kind: 'motion', name: 'Arcade', file: '/packs/arcade.css', preview: '/packs/previews/arcade.png', note: 'Smooth spring motion on questions, answers, power-ups, results and leaderboards.' },
+  {
+    kind: 'theme',
+    name: 'Classic',
+    file: '/packs/classic.css',
+    preview: '/packs/previews/classic.png',
+    note: 'Previous default black and white skin with the Manrope font.',
+  },
+  {
+    kind: 'theme',
+    name: 'Playful',
+    file: '/packs/playful.css',
+    preview: '/packs/previews/playful.png',
+    note: 'Bold purple bar, chunky 3D buttons and colour-filled quiz tiles.',
+  },
+  {
+    kind: 'theme',
+    name: 'Midnight',
+    file: '/packs/midnight.css',
+    preview: '/packs/previews/midnight.png',
+    note: 'True black and soft white, easy on the eyes at night.',
+  },
+  {
+    kind: 'motion',
+    name: 'Pop',
+    file: '/packs/pop.css',
+    preview: '/packs/previews/pop.png',
+    note: 'Bouncy answer feedback and a pulsing countdown.',
+  },
+  {
+    kind: 'motion',
+    name: 'Slide',
+    file: '/packs/slide.css',
+    preview: '/packs/previews/slide.png',
+    note: 'Questions slide in and answers arrive one by one.',
+  },
+  {
+    kind: 'motion',
+    name: 'Arcade',
+    file: '/packs/arcade.css',
+    preview: '/packs/previews/arcade.png',
+    note: 'Smooth spring motion on questions, answers, power-ups, results and leaderboards.',
+  },
 ];
 // Only the themes and animations above exist. User-made ("custom") skins were removed: they let anyone ship CSS to other people's
 // screens through shared quizzes, skin links and live rooms. purgeCustomSkins() deletes what older versions stored.
 const OLD_CUSTOM_SKINS_KEY = 'skimquiz-custom-skins';
-const packActive = () => { try { return JSON.parse(localStorage.getItem('skimquiz-packs') || '{}'); } catch { return {}; } };
-const packBundled = (kind, name) => BUNDLED.find((pack) => pack.kind === kind && pack.name === name);
+const packActive = () => {
+  try {
+    return JSON.parse(localStorage.getItem('skimquiz-packs') || '{}');
+  } catch {
+    return {};
+  }
+};
+const packBundled = (kind, name) => BUNDLED.find(pack => pack.kind === kind && pack.name === name);
 const packValid = (kind, name) => Boolean(packBundled(kind, name));
 const packKey = (kind, name) => `skimquiz-pack:${kind}:${name}`;
 
@@ -29,31 +76,53 @@ async function fetchBundled(pack) {
   if (!response.ok) throw new Error('missing');
   return response.text();
 }
-function dropBundledCopy(kind, name) { if (name && packBundled(kind, name)) localStorage.removeItem(packKey(kind, name)); }
+function dropBundledCopy(kind, name) {
+  if (name && packBundled(kind, name)) localStorage.removeItem(packKey(kind, name));
+}
 // Remove any leftover pack entries that are not bundled (including old custom skins and the active-theme pointer to one).
 function purgeCustomPacks() {
-  Object.keys(localStorage).filter((key) => key.startsWith('skimquiz-pack:')).forEach((key) => {
-    const [, kind, ...rest] = key.split(':');
-    if (!packValid(kind, rest.join(':'))) localStorage.removeItem(key);
-  });
+  Object.keys(localStorage)
+    .filter(key => key.startsWith('skimquiz-pack:'))
+    .forEach(key => {
+      const [, kind, ...rest] = key.split(':');
+      if (!packValid(kind, rest.join(':'))) localStorage.removeItem(key);
+    });
   const active = packActive();
   let changed = false;
-  for (const kind of Object.keys(active)) if (!packValid(kind, active[kind])) { delete active[kind]; changed = true; }
-  if (changed) { if (Object.keys(active).length) localStorage.setItem('skimquiz-packs', JSON.stringify(active)); else localStorage.removeItem('skimquiz-packs'); }
+  for (const kind of Object.keys(active))
+    if (!packValid(kind, active[kind])) {
+      delete active[kind];
+      changed = true;
+    }
+  if (changed) {
+    if (Object.keys(active).length) localStorage.setItem('skimquiz-packs', JSON.stringify(active));
+    else localStorage.removeItem('skimquiz-packs');
+  }
 }
 // Deletes everything the removed custom-skin feature kept: the skin list in localStorage and background images in IndexedDB.
 async function purgeCustomSkins() {
-  try { localStorage.removeItem(OLD_CUSTOM_SKINS_KEY); } catch { /* private mode */ }
+  try {
+    localStorage.removeItem(OLD_CUSTOM_SKINS_KEY);
+  } catch {
+    /* private mode */
+  }
   if (!state.db) return;
   try {
-    await new Promise((resolve) => {
+    await new Promise(resolve => {
       const tx = state.db.transaction(MEDIA_STORE, 'readwrite');
       const req = tx.objectStore(MEDIA_STORE).openCursor();
-      req.onsuccess = () => { const cursor = req.result; if (!cursor) return; if (String(cursor.key).startsWith('skin-bg-')) cursor.delete(); cursor.continue(); };
+      req.onsuccess = () => {
+        const cursor = req.result;
+        if (!cursor) return;
+        if (String(cursor.key).startsWith('skin-bg-')) cursor.delete();
+        cursor.continue();
+      };
       tx.oncomplete = resolve;
       tx.onerror = resolve;
     });
-  } catch { /* nothing to clean */ }
+  } catch {
+    /* nothing to clean */
+  }
 }
 
 async function syncBundledPacks() {
@@ -63,20 +132,28 @@ async function syncBundledPacks() {
     if (active[pack.kind] !== pack.name) continue;
     try {
       const css = await fetchBundled(pack);
-      if (css !== localStorage.getItem(packKey(pack.kind, pack.name))) { localStorage.setItem(packKey(pack.kind, pack.name), css); applyPacks(); }
-    } catch { /* offline: keep the copy already stored */ }
+      if (css !== localStorage.getItem(packKey(pack.kind, pack.name))) {
+        localStorage.setItem(packKey(pack.kind, pack.name), css);
+        applyPacks();
+      }
+    } catch {
+      /* offline: keep the copy already stored */
+    }
   }
 }
 
 // A quiz can ask for one of the bundled animation packs (frontmatter `animation:`). It is fetched and applied only while that
 // quiz is being played or hosted, never saved, and removed again by setView when the person leaves play/host/live views.
 let quizMotionToken = 0;
-function clearQuizAnimation() { quizMotionToken += 1; document.getElementById('pack-quiz-motion')?.remove(); }
+function clearQuizAnimation() {
+  quizMotionToken += 1;
+  document.getElementById('pack-quiz-motion')?.remove();
+}
 async function useQuizAnimation(name) {
   const key = String(name || '').toLowerCase();
   if (document.getElementById('pack-quiz-motion')?.dataset.name === key) return;
   clearQuizAnimation();
-  const pack = BUNDLED.find((item) => item.kind === 'motion' && item.name.toLowerCase() === key);
+  const pack = BUNDLED.find(item => item.kind === 'motion' && item.name.toLowerCase() === key);
   if (!pack) return;
   const token = quizMotionToken;
   try {
@@ -87,7 +164,9 @@ async function useQuizAnimation(name) {
     node.dataset.name = key;
     node.textContent = css;
     document.head.append(node);
-  } catch { /* offline: play without the animation */ }
+  } catch {
+    /* offline: play without the animation */
+  }
 }
 
 function applyPacks() {
@@ -95,8 +174,15 @@ function applyPacks() {
   for (const kind of ['theme', 'motion']) {
     let node = document.getElementById(`pack-${kind}`);
     const css = active[kind] ? localStorage.getItem(packKey(kind, active[kind])) : null;
-    if (css == null) { node?.remove(); continue; }
-    if (!node) { node = document.createElement('style'); node.id = `pack-${kind}`; document.head.append(node); }
+    if (css == null) {
+      node?.remove();
+      continue;
+    }
+    if (!node) {
+      node = document.createElement('style');
+      node.id = `pack-${kind}`;
+      document.head.append(node);
+    }
     node.textContent = css;
   }
   // Keep the browser's toolbar colour in step with the top bar (it differs between the default and some themes).
@@ -114,7 +200,10 @@ function packCard(kind, option, selected) {
   </button>`;
 }
 
-const PACK_GRIDS = [['theme', '#packGridTheme'], ['motion', '#packGridMotion']];
+const PACK_GRIDS = [
+  ['theme', '#packGridTheme'],
+  ['motion', '#packGridMotion'],
+];
 
 // The preview cards exist only while the packs page is open; setView calls this on every view change.
 function syncPackGrids() {
@@ -128,8 +217,8 @@ function renderPacks() {
   const active = packActive();
   if (state.view === 'packs') {
     for (const [kind, box] of PACK_GRIDS) {
-      const options = [{ ...PACK_DEFAULTS[kind] }, ...BUNDLED.filter((pack) => pack.kind === kind)];
-      $(box).innerHTML = options.map((option) => packCard(kind, option, (active[kind] || '') === option.name)).join('');
+      const options = [{ ...PACK_DEFAULTS[kind] }, ...BUNDLED.filter(pack => pack.kind === kind)];
+      $(box).innerHTML = options.map(option => packCard(kind, option, (active[kind] || '') === option.name)).join('');
     }
   }
   const theme = active.theme || PACK_DEFAULTS.theme.label;
@@ -139,14 +228,24 @@ function renderPacks() {
 async function choosePack(kind, name) {
   const active = packActive();
   const previous = active[kind];
-  if ((previous || '') === name) { applyPacks(); renderPacks(); return; }
+  if ((previous || '') === name) {
+    applyPacks();
+    renderPacks();
+    return;
+  }
   const pack = packBundled(kind, name);
   if (pack) {
-    try { localStorage.setItem(packKey(kind, name), await fetchBundled(pack)); }
-    catch { toast('Could not download that pack. Check your connection.', 'error'); return; }
+    try {
+      localStorage.setItem(packKey(kind, name), await fetchBundled(pack));
+    } catch {
+      toast('Could not download that pack. Check your connection.', 'error');
+      return;
+    }
   }
-  if (name) active[kind] = name; else delete active[kind];
-  if (Object.keys(active).length) localStorage.setItem('skimquiz-packs', JSON.stringify(active)); else localStorage.removeItem('skimquiz-packs');
+  if (name) active[kind] = name;
+  else delete active[kind];
+  if (Object.keys(active).length) localStorage.setItem('skimquiz-packs', JSON.stringify(active));
+  else localStorage.removeItem('skimquiz-packs');
   if (previous && previous !== name) dropBundledCopy(kind, previous);
   applyPacks();
   renderPacks();
@@ -165,21 +264,30 @@ function getComfort() {
       hideTimer: Boolean(raw.hideTimer),
       extraTime: [50, 100].includes(raw.extraTime) ? raw.extraTime : 0,
     };
-  } catch { return { ...DEFAULT_COMFORT }; }
+  } catch {
+    return { ...DEFAULT_COMFORT };
+  }
 }
 function applyComfort(cf = getComfort()) {
   const r = document.documentElement;
-  if (cf.font !== 'sans') r.dataset.font = cf.font; else delete r.dataset.font;
-  if (cf.text !== 'normal') r.dataset.text = cf.text; else delete r.dataset.text;
-  if (cf.layout !== 'tiles') r.dataset.layout = cf.layout; else delete r.dataset.layout;
-  if (cf.hideTimer) r.dataset.hideTimer = '1'; else delete r.dataset.hideTimer;
+  if (cf.font !== 'sans') r.dataset.font = cf.font;
+  else delete r.dataset.font;
+  if (cf.text !== 'normal') r.dataset.text = cf.text;
+  else delete r.dataset.text;
+  if (cf.layout !== 'tiles') r.dataset.layout = cf.layout;
+  else delete r.dataset.layout;
+  if (cf.hideTimer) r.dataset.hideTimer = '1';
+  else delete r.dataset.hideTimer;
 }
 function saveComfort(patch) {
   const next = { ...getComfort(), ...patch };
   try {
-    if (next.font === 'sans' && next.text === 'normal' && next.layout === 'tiles' && !next.hideTimer && !next.extraTime) localStorage.removeItem(COMFORT_KEY);
+    if (next.font === 'sans' && next.text === 'normal' && next.layout === 'tiles' && !next.hideTimer && !next.extraTime)
+      localStorage.removeItem(COMFORT_KEY);
     else localStorage.setItem(COMFORT_KEY, JSON.stringify(next));
-  } catch { /* private mode */ }
+  } catch {
+    /* private mode */
+  }
   applyComfort(next);
   renderComfort(next);
 }
@@ -193,18 +301,50 @@ function renderComfort(cf = getComfort()) {
 
 /* ---------- 1-Click Study Vibe presets ---------- */
 const STUDY_VIBES = {
-  cram: { label: '2 AM Cram', theme: 'midnight', motion: '', sound: 'lofi', comfort: { font: 'sans', text: 'normal', layout: 'list', hideTimer: false } },
-  arcade: { label: 'Arcade Classroom', theme: 'playful', motion: 'arcade', sound: 'chiptune', comfort: { font: 'sans', text: 'normal', layout: 'tiles', hideTimer: false } },
-  exam: { label: 'Exam Simulator', theme: '', motion: '', sound: 'off', comfort: { font: 'serif', text: 'normal', layout: 'list', hideTimer: false } },
-  focus: { label: 'Calm Focus', theme: '', motion: '', sound: 'minimal', comfort: { font: 'wide', text: 'large', layout: 'list', hideTimer: true } },
+  cram: {
+    label: '2 AM Cram',
+    theme: 'midnight',
+    motion: '',
+    sound: 'lofi',
+    comfort: { font: 'sans', text: 'normal', layout: 'list', hideTimer: false },
+  },
+  arcade: {
+    label: 'Arcade Classroom',
+    theme: 'playful',
+    motion: 'arcade',
+    sound: 'chiptune',
+    comfort: { font: 'sans', text: 'normal', layout: 'tiles', hideTimer: false },
+  },
+  exam: {
+    label: 'Exam Simulator',
+    theme: '',
+    motion: '',
+    sound: 'off',
+    comfort: { font: 'serif', text: 'normal', layout: 'list', hideTimer: false },
+  },
+  focus: {
+    label: 'Calm Focus',
+    theme: '',
+    motion: '',
+    sound: 'minimal',
+    comfort: { font: 'wide', text: 'large', layout: 'list', hideTimer: true },
+  },
 };
 async function applyStudyVibe(key) {
   const vibe = STUDY_VIBES[key];
   if (!vibe) return;
   saveComfort(vibe.comfort);
-  try { if (vibe.sound === 'off') localStorage.removeItem(SOUND_KEY); else localStorage.setItem(SOUND_KEY, vibe.sound); } catch { /* ignore */ }
+  try {
+    if (vibe.sound === 'off') localStorage.removeItem(SOUND_KEY);
+    else localStorage.setItem(SOUND_KEY, vibe.sound);
+  } catch {
+    /* ignore */
+  }
   renderSoundControls();
-  if (vibe.sound !== 'off') ensureSound().then(() => sqSound('ok')).catch(() => {});
+  if (vibe.sound !== 'off')
+    ensureSound()
+      .then(() => sqSound('ok'))
+      .catch(() => {});
   await choosePack('theme', vibe.theme);
   await choosePack('motion', vibe.motion);
   toast(`${vibe.label} applied.`, 'success');
@@ -233,41 +373,103 @@ function bindPacks() {
   renderComfort();
   renderSoundControls();
   if (soundOn()) ensureSound().catch(() => {});
-  $('#soundProfile')?.addEventListener('change', async (e) => {
+  $('#soundProfile')?.addEventListener('change', async e => {
     const val = e.target.value;
-    try { if (val === 'off') localStorage.removeItem(SOUND_KEY); else localStorage.setItem(SOUND_KEY, val); } catch { /* private mode */ }
+    try {
+      if (val === 'off') localStorage.removeItem(SOUND_KEY);
+      else localStorage.setItem(SOUND_KEY, val);
+    } catch {
+      /* private mode */
+    }
     renderSoundControls();
-    if (val !== 'off') { try { await ensureSound(); sqSound('ok'); } catch { toast('Could not load sound effects.', 'error'); } }
+    if (val !== 'off') {
+      try {
+        await ensureSound();
+        sqSound('ok');
+      } catch {
+        toast('Could not load sound effects.', 'error');
+      }
+    }
   });
-  $('#soundVolume')?.addEventListener('change', (e) => {
-    try { localStorage.setItem(SOUND_VOL_KEY, String(e.target.value)); } catch { /* ignore */ }
+  $('#soundVolume')?.addEventListener('change', e => {
+    try {
+      localStorage.setItem(SOUND_VOL_KEY, String(e.target.value));
+    } catch {
+      /* ignore */
+    }
     sqSound('ok');
   });
-  $('#soundTestButton')?.addEventListener('click', async () => { try { await ensureSound(); sqSound('streak'); } catch { toast('Could not play sound.', 'error'); } });
-  $('#comfortFont')?.addEventListener('change', (e) => saveComfort({ font: e.target.value }));
-  $('#comfortText')?.addEventListener('change', (e) => saveComfort({ text: e.target.value }));
-  $('#comfortLayout')?.addEventListener('change', (e) => saveComfort({ layout: e.target.value }));
-  $('#comfortHideTimer')?.addEventListener('change', (e) => saveComfort({ hideTimer: e.target.checked }));
-  $('#comfortExtraTime')?.addEventListener('change', (e) => saveComfort({ extraTime: Number(e.target.value) }));
-  $$('[data-vibe]').forEach((btn) => btn.addEventListener('click', async () => { btn.disabled = true; await applyStudyVibe(btn.dataset.vibe); btn.disabled = false; }));
+  $('#soundTestButton')?.addEventListener('click', async () => {
+    try {
+      await ensureSound();
+      sqSound('streak');
+    } catch {
+      toast('Could not play sound.', 'error');
+    }
+  });
+  $('#comfortFont')?.addEventListener('change', e => saveComfort({ font: e.target.value }));
+  $('#comfortText')?.addEventListener('change', e => saveComfort({ text: e.target.value }));
+  $('#comfortLayout')?.addEventListener('change', e => saveComfort({ layout: e.target.value }));
+  $('#comfortHideTimer')?.addEventListener('change', e => saveComfort({ hideTimer: e.target.checked }));
+  $('#comfortExtraTime')?.addEventListener('change', e => saveComfort({ extraTime: Number(e.target.value) }));
+  $$('[data-vibe]').forEach(btn =>
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      await applyStudyVibe(btn.dataset.vibe);
+      btn.disabled = false;
+    })
+  );
   $('#vibeResetButton')?.addEventListener('click', async () => {
     saveComfort({ ...DEFAULT_COMFORT });
-    try { localStorage.removeItem(SOUND_KEY); localStorage.removeItem(SOUND_VOL_KEY); } catch { /* ignore */ }
+    try {
+      localStorage.removeItem(SOUND_KEY);
+      localStorage.removeItem(SOUND_VOL_KEY);
+    } catch {
+      /* ignore */
+    }
     renderSoundControls();
     await choosePack('theme', '');
     await choosePack('motion', '');
     toast('Appearance, reading and sound reset to defaults.');
   });
-  $('#exportBackupButton')?.addEventListener('click', async () => { try { await ensureBackup(); await exportLibraryBackup(); } catch (error) { toast(error.message, 'error'); } });
+  $('#exportBackupButton')?.addEventListener('click', async () => {
+    try {
+      await ensureBackup();
+      await exportLibraryBackup();
+    } catch (error) {
+      toast(error.message, 'error');
+    }
+  });
   $('#importBackupButton')?.addEventListener('click', () => $('#backupFileInput')?.click());
-  $('#forgetDeviceButton')?.addEventListener('click', async () => { try { await ensureBackup(); await forgetThisDevice(); } catch (error) { toast(error.message, 'error'); } });
-  $('#moveSendButton')?.addEventListener('click', async () => { try { await ensureBackup(); await sendToDevice(); } catch (error) { toast(error.message, 'error'); } });
-  $('#backupFileInput')?.addEventListener('change', async (e) => {
+  $('#forgetDeviceButton')?.addEventListener('click', async () => {
+    try {
+      await ensureBackup();
+      await forgetThisDevice();
+    } catch (error) {
+      toast(error.message, 'error');
+    }
+  });
+  $('#moveSendButton')?.addEventListener('click', async () => {
+    try {
+      await ensureBackup();
+      await sendToDevice();
+    } catch (error) {
+      toast(error.message, 'error');
+    }
+  });
+  $('#backupFileInput')?.addEventListener('change', async e => {
     const file = e.target.files?.[0];
     e.target.value = '';
-    if (file) { try { await ensureBackup(); await importLibraryBackup(file); } catch (error) { toast(error.message, 'error'); } }
+    if (file) {
+      try {
+        await ensureBackup();
+        await importLibraryBackup(file);
+      } catch (error) {
+        toast(error.message, 'error');
+      }
+    }
   });
-  document.addEventListener('click', async (event) => {
+  document.addEventListener('click', async event => {
     const card = event.target.closest('[data-pack-kind]');
     if (!card || card.disabled) return;
     card.disabled = true;
@@ -297,36 +499,71 @@ async function init() {
   const remoteLink = location.hash.match(/^#remote=([A-Za-z0-9]{4,8})\.([\w-]*)\.([\w-]{16,})$/);
   if (remoteLink) {
     history.replaceState(null, '', location.pathname);
-    ensureRemote().then(() => openRemote(remoteLink[1].toUpperCase(), remoteLink[2], remoteLink[3])).catch((err) => toast(err.message, 'error'));
+    ensureRemote()
+      .then(() => openRemote(remoteLink[1].toUpperCase(), remoteLink[2], remoteLink[3]))
+      .catch(err => toast(err.message, 'error'));
   }
   const board = location.hash.match(/^#board=([A-Za-z0-9]{4,8})$/);
-  if (board) { history.replaceState(null, '', location.pathname); openBoard(board[1].toUpperCase()); }
+  if (board) {
+    history.replaceState(null, '', location.pathname);
+    openBoard(board[1].toUpperCase());
+  }
   const openHomeworkHash = () => {
     const homework = location.hash.match(/^#hw=([zr][\w-]+|s[a-z2-9]{9}\.[\w-]{22})$/);
-    if (homework) { history.replaceState(null, '', location.pathname); ensureHomework().then(() => homeworkOpenLink(homework[1])).catch((err) => toast(err.message, 'error')); }
+    if (homework) {
+      history.replaceState(null, '', location.pathname);
+      ensureHomework()
+        .then(() => homeworkOpenLink(homework[1]))
+        .catch(err => toast(err.message, 'error'));
+    }
   };
   openHomeworkHash();
   window.addEventListener('hashchange', openHomeworkHash);
-  if (/^#q=/.test(location.hash)) ensureShare().then(() => openShareHash()).catch((err) => toast(err.message, 'error'));
-  window.addEventListener('hashchange', () => { if (/^#q=/.test(location.hash)) ensureShare().then(() => openShareHash()).catch((err) => toast(err.message, 'error')); });
+  if (/^#q=/.test(location.hash))
+    ensureShare()
+      .then(() => openShareHash())
+      .catch(err => toast(err.message, 'error'));
+  window.addEventListener('hashchange', () => {
+    if (/^#q=/.test(location.hash))
+      ensureShare()
+        .then(() => openShareHash())
+        .catch(err => toast(err.message, 'error'));
+  });
   // One-time link from "Move to another device" (11-backup.js): /#move=ID.KEY.TOKEN
   const openMoveHash = () => {
     const move = location.hash.match(/^#move=([a-z2-9]{9})\.([\w-]{22})\.([0-9a-f]{48})$/);
     if (!move) return;
     history.replaceState(null, '', location.pathname);
-    ensureBackup().then(() => receiveFromDevice(move[1], move[2], move[3])).catch((err) => toast(err.message, 'error'));
+    ensureBackup()
+      .then(() => receiveFromDevice(move[1], move[2], move[3]))
+      .catch(err => toast(err.message, 'error'));
   };
   openMoveHash();
   window.addEventListener('hashchange', openMoveHash);
   // Old custom-skin links (#skin=...) are ignored: custom skins no longer exist.
   // "Continue on another device" link from a teacher's live game (07-live-host.js hostContinueLink).
-  const hostLink = location.hash.match(/^#host=([A-Z0-9]{4,8})\.([\w-]{8,80})\.([\w+/=-]{20,})\.([\w+/=-]{20,})\.(\d{10,15})$/);
+  const hostLink = location.hash.match(
+    /^#host=([A-Z0-9]{4,8})\.([\w-]{8,80})\.([\w+/=-]{20,})\.([\w+/=-]{20,})\.(\d{10,15})$/
+  );
   if (hostLink) {
     history.replaceState(null, '', location.pathname);
-    const rec = { code: hostLink[1], token: hostLink[2], keyText: hostLink[3], resumeKey: hostLink[4], expiresAt: Number(hostLink[5]), title: '', at: Date.now() };
-    ensureHost().then(() => resumeHosting(rec)).catch((err) => toast(err.message, 'error'));
+    const rec = {
+      code: hostLink[1],
+      token: hostLink[2],
+      keyText: hostLink[3],
+      resumeKey: hostLink[4],
+      expiresAt: Number(hostLink[5]),
+      title: '',
+      at: Date.now(),
+    };
+    ensureHost()
+      .then(() => resumeHosting(rec))
+      .catch(err => toast(err.message, 'error'));
   }
-  if (/^#skin=/.test(location.hash)) { history.replaceState(null, '', location.pathname); toast('Custom skins are no longer supported. Pick one of the built-in themes in Settings.'); }
+  if (/^#skin=/.test(location.hash)) {
+    history.replaceState(null, '', location.pathname);
+    toast('Custom skins are no longer supported. Pick one of the built-in themes in Settings.');
+  }
   updateConnection();
   try {
     state.db = await openDatabase();
@@ -337,8 +574,12 @@ async function init() {
     syncHostResumeBanner();
     syncSupportBanner();
     // A folder backup older than a day is refreshed quietly at start (only if the browser still allows it without a click).
-    if (Date.now() - (Number(localStorage.getItem('skimquiz-backup-at')) || 0) > 86400e3) autoBackupFolder().then((folder) => { if (folder) runAutoBackup(false); });
-    $('#storageNote').textContent = 'IndexedDB is ready. Quizzes stay in this browser until you delete them or clear site data.';
+    if (Date.now() - (Number(localStorage.getItem('skimquiz-backup-at')) || 0) > 86400e3)
+      autoBackupFolder().then(folder => {
+        if (folder) runAutoBackup(false);
+      });
+    $('#storageNote').textContent =
+      'IndexedDB is ready. Quizzes stay in this browser until you delete them or clear site data.';
   } catch (error) {
     $('#storageNote').textContent = error.message;
     toast(error.message, 'error');
@@ -352,7 +593,10 @@ async function init() {
       swReloaded = true;
       location.reload();
     });
-    navigator.serviceWorker.register('/sw.js').then((reg) => reg.update().catch(() => {})).catch((error) => console.warn('Service worker registration failed:', error));
+    navigator.serviceWorker
+      .register('/sw.js')
+      .then(reg => reg.update().catch(() => {}))
+      .catch(error => console.warn('Service worker registration failed:', error));
   }
 }
 

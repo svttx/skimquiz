@@ -15,11 +15,16 @@ const EXAM_POINTS = 1000;
 
 function useQuizDesign(name) {
   const root = document.documentElement;
-  if (!name) { delete root.dataset.quizDesign; return; }
+  if (!name) {
+    delete root.dataset.quizDesign;
+    return;
+  }
   if (!document.getElementById('exam-design-css')) {
     // First exam of the visit: keep the stage hidden until the styles arrive (at most 1.5 s) so it never shows unstyled.
     const stage = $('#playStage');
-    const show = () => { if (stage) stage.style.visibility = ''; };
+    const show = () => {
+      if (stage) stage.style.visibility = '';
+    };
     if (stage) stage.style.visibility = 'hidden';
     const link = document.createElement('link');
     link.id = 'exam-design-css';
@@ -33,14 +38,15 @@ function useQuizDesign(name) {
   root.dataset.quizDesign = name;
 }
 
-const examClock = (ms) => {
+const examClock = ms => {
   const total = Math.max(0, Math.ceil(ms / 1000));
-  const two = (n) => String(n).padStart(2, '0');
+  const two = n => String(n).padStart(2, '0');
   return `${two(Math.floor(total / 3600))}:${two(Math.floor((total % 3600) / 60))}:${two(total % 60)}`;
 };
-const examLimitMs = (quiz, count) => (quiz.examMinutes > 0 ? quiz.examMinutes * 60000 : quiz.secondsPerQuestion * count * 1000);
-const examIco = (name) => `<svg class="ico" aria-hidden="true"><use href="#i-${name}"/></svg>`;
-const examFmtPts = (value) => (Number.isInteger(value) ? value.toLocaleString() : Number(value.toFixed(2)).toString());
+const examLimitMs = (quiz, count) =>
+  quiz.examMinutes > 0 ? quiz.examMinutes * 60000 : quiz.secondsPerQuestion * count * 1000;
+const examIco = name => `<svg class="ico" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+const examFmtPts = value => (Number.isInteger(value) ? value.toLocaleString() : Number(value.toFixed(2)).toString());
 
 // Static stars beside each exam question: one star per right answer (a typed-answer question has one).
 function examStarsHTML(question) {
@@ -86,7 +92,7 @@ function examQuestionEval(question, answer, conf, cfg) {
   if (!ok && cfg.grading && cfg.partial && !isText(question) && question.multi && answer !== null) {
     const right = correctOf(question);
     const picks = choiceList(answer);
-    const good = picks.filter((idx) => right.includes(idx)).length;
+    const good = picks.filter(idx => right.includes(idx)).length;
     const bad = picks.length - good;
     frac = Math.max(0, (good - bad) / right.length);
   }
@@ -109,7 +115,7 @@ function examQuestionEval(question, answer, conf, cfg) {
 
 function examGradeLabel(pct, grades) {
   if (!Array.isArray(grades) || !grades.length) return '';
-  const hit = grades.find((g) => pct >= g.min);
+  const hit = grades.find(g => pct >= g.min);
   return hit ? hit.label : grades[grades.length - 1].label;
 }
 
@@ -121,7 +127,10 @@ function examStartTimer(run) {
     if (state.localRun !== run || exam.finished) return false;
     const clock = $('#examClock');
     const left = exam.endAt - Date.now();
-    if (clock?.isConnected) { clock.textContent = examClock(left); clock.classList.toggle('warning', left <= 60000); }
+    if (clock?.isConnected) {
+      clock.textContent = examClock(left);
+      clock.classList.toggle('warning', left <= 60000);
+    }
     if (left <= 0) {
       if (exam.stages.length && exam.stageIndex < exam.stages.length - 1) {
         examAdvanceStage(run, true);
@@ -160,7 +169,17 @@ function examAdvanceStage(run, timedOut = false) {
 
 function startExam(quiz, questions) {
   const cfg = parseExamConfig(quiz.exam || {});
-  const run = { quiz, questions, index: 0, score: 0, correct: 0, answered: 0, startedAt: Date.now(), game: parseGame({}), armed: {} };
+  const run = {
+    quiz,
+    questions,
+    index: 0,
+    score: 0,
+    correct: 0,
+    answered: 0,
+    startedAt: Date.now(),
+    game: parseGame({}),
+    armed: {},
+  };
   const stages = cfg.rule === 'standard' ? buildExamStages(cfg.stages, questions.length) : [];
   let limit = 0;
   if (cfg.rule === 'timebank') limit = cfg.bankStart * 1000;
@@ -191,7 +210,8 @@ function startExam(quiz, questions) {
   state.localRun = run;
   setView('play');
   useQuizDesign(quiz.design);
-  $('#playModeLabel').textContent = cfg.rule === 'survival' ? 'EXAM · SURVIVAL' : cfg.rule === 'timebank' ? 'EXAM · TIME-BANK' : 'EXAM';
+  $('#playModeLabel').textContent =
+    cfg.rule === 'survival' ? 'EXAM · SURVIVAL' : cfg.rule === 'timebank' ? 'EXAM · TIME-BANK' : 'EXAM';
   renderExam();
   examStartTimer(run);
 }
@@ -201,19 +221,24 @@ function examInfoHTML(run) {
   const { cfg } = exam;
   const range = examActiveRange(run);
   const stage = exam.stages[exam.stageIndex];
-  const limitText = cfg.rule === 'timebank'
-    ? `${cfg.bankStart}s (+${cfg.bankBonus}s / -${cfg.bankPenalty}s)`
-    : exam.limit ? `${Math.round(exam.limit / 60000) || '<1'} min` : 'No limit';
+  const limitText =
+    cfg.rule === 'timebank'
+      ? `${cfg.bankStart}s (+${cfg.bankBonus}s / -${cfg.bankPenalty}s)`
+      : exam.limit
+        ? `${Math.round(exam.limit / 60000) || '<1'} min`
+        : 'No limit';
   const counts = [0, 0, 0];
   for (const question of run.questions) counts[examAnswerBucket(question) - 1] += 1;
-  const poolText = quiz.examPool === 'random'
-    ? `${run.questions.length} (random from pool)`
-    : `${run.questions.length} (${counts[0]} × 1-ans, ${counts[1]} × 2-ans, ${counts[2]} × 3-ans)`;
-  const ruleBadge = cfg.rule === 'survival'
-    ? `<div class="exam-lives" aria-label="Lives remaining">Lives: <strong>${exam.lives} / ${cfg.lives}</strong> · Streak: <strong>${exam.streak}</strong></div>`
-    : stage
-      ? `<div>Stage ${exam.stageIndex + 1}/${exam.stages.length}: <strong translate="no">${escapeHTML(stage.name)}</strong></div>`
-      : '';
+  const poolText =
+    quiz.examPool === 'random'
+      ? `${run.questions.length} (random from pool)`
+      : `${run.questions.length} (${counts[0]} × 1-ans, ${counts[1]} × 2-ans, ${counts[2]} × 3-ans)`;
+  const ruleBadge =
+    cfg.rule === 'survival'
+      ? `<div class="exam-lives" aria-label="Lives remaining">Lives: <strong>${exam.lives} / ${cfg.lives}</strong> · Streak: <strong>${exam.streak}</strong></div>`
+      : stage
+        ? `<div>Stage ${exam.stageIndex + 1}/${exam.stages.length}: <strong translate="no">${escapeHTML(stage.name)}</strong></div>`
+        : '';
   const showOverviewBtn = cfg.rule === 'standard';
   const answeredCount = examAnsweredInRange(run, range.start, range.end);
   const rangeTotal = range.end - range.start;
@@ -246,25 +271,35 @@ function examBoxesHTML(run, results = false) {
       if (exam.reviewFilter === 'confident' && !ev.confidentMistake) continue;
       if (exam.reviewFilter === 'wrong' && ev.ok) continue;
       const cls = ev.ok ? 'is-ok' : ev.partial ? 'is-partial' : 'is-bad';
-      items.push(`<button type="button" class="exam-box ${cls}${index === exam.review ? ' is-current' : ''}${ev.confidentMistake ? ' is-marked' : ''}" data-exam-review="${index}" aria-label="Question ${index + 1}, ${ev.ok ? 'correct' : 'wrong'}">${index + 1}${examIco(ev.ok ? 'check' : 'x')}</button>`);
+      items.push(
+        `<button type="button" class="exam-box ${cls}${index === exam.review ? ' is-current' : ''}${ev.confidentMistake ? ' is-marked' : ''}" data-exam-review="${index}" aria-label="Question ${index + 1}, ${ev.ok ? 'correct' : 'wrong'}">${index + 1}${examIco(ev.ok ? 'check' : 'x')}</button>`
+      );
     } else if (exam.cfg.rule !== 'standard' && exam.locked[index]) {
       const ok = choiceOk(question, exam.answers[index]);
-      items.push(`<button type="button" class="exam-box ${ok ? 'is-ok' : 'is-bad'}${index === run.index ? ' is-current' : ''}" data-exam-go="${index}" aria-label="Question ${index + 1}, ${ok ? 'correct' : 'wrong'}">${index + 1}${examIco(ok ? 'check' : 'x')}</button>`);
+      items.push(
+        `<button type="button" class="exam-box ${ok ? 'is-ok' : 'is-bad'}${index === run.index ? ' is-current' : ''}" data-exam-go="${index}" aria-label="Question ${index + 1}, ${ok ? 'correct' : 'wrong'}">${index + 1}${examIco(ok ? 'check' : 'x')}</button>`
+      );
     } else {
-      const look = index === run.index && !exam.overview ? ' is-current' : exam.answers[index] !== null ? ' is-done' : '';
-      items.push(`<button type="button" class="exam-box${look}${exam.marked.has(index) ? ' is-marked' : ''}" data-exam-go="${index}" aria-label="Question ${index + 1}${exam.answers[index] !== null ? ', answered' : ''}${exam.marked.has(index) ? ', bookmarked' : ''}"${index === run.index ? ' aria-current="step"' : ''}>${index + 1}</button>`);
+      const look =
+        index === run.index && !exam.overview ? ' is-current' : exam.answers[index] !== null ? ' is-done' : '';
+      items.push(
+        `<button type="button" class="exam-box${look}${exam.marked.has(index) ? ' is-marked' : ''}" data-exam-go="${index}" aria-label="Question ${index + 1}${exam.answers[index] !== null ? ', answered' : ''}${exam.marked.has(index) ? ', bookmarked' : ''}"${index === run.index ? ' aria-current="step"' : ''}>${index + 1}</button>`
+      );
     }
   }
   return `<nav class="exam-boxes" aria-label="Questions">${items.join('')}</nav>`;
 }
 
 function examOptionsHTML(question, answer, locked = false) {
-  if (isText(question)) return `<div class="typed-answer"><input type="text" id="examTyped" class="typed-input" maxlength="160" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="Type your answer" aria-label="Your answer" value="${escapeHTML(typeof answer === 'string' ? answer : '')}"${locked ? ' disabled' : ''}></div>`;
+  if (isText(question))
+    return `<div class="typed-answer"><input type="text" id="examTyped" class="typed-input" maxlength="160" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="Type your answer" aria-label="Your answer" value="${escapeHTML(typeof answer === 'string' ? answer : '')}"${locked ? ' disabled' : ''}></div>`;
   const picks = choiceList(answer);
-  return `<div class="exam-options" role="group" aria-label="Answers">${question.options.map((option, index) => {
-    const on = picks.includes(index);
-    return `<button type="button" class="exam-opt${on ? ' is-picked' : ''}${question.multi ? ' is-multi' : ''}" data-exam-opt="${index}" aria-pressed="${on}"${locked ? ' disabled' : ''}><span class="exam-radio" aria-hidden="true"></span><span class="exam-opt-text">${richText(option)}</span></button>`;
-  }).join('')}</div>`;
+  return `<div class="exam-options" role="group" aria-label="Answers">${question.options
+    .map((option, index) => {
+      const on = picks.includes(index);
+      return `<button type="button" class="exam-opt${on ? ' is-picked' : ''}${question.multi ? ' is-multi' : ''}" data-exam-opt="${index}" aria-pressed="${on}"${locked ? ' disabled' : ''}><span class="exam-radio" aria-hidden="true"></span><span class="exam-opt-text">${richText(option)}</span></button>`;
+    })
+    .join('')}</div>`;
 }
 
 function examConfidenceHTML(run, locked = false) {
@@ -297,7 +332,9 @@ function renderExam(focusSelector = '') {
     for (let index = range.start; index < range.end; index += 1) {
       const question = run.questions[index];
       const done = exam.answers[index] !== null;
-      rows.push(`<button type="button" class="exam-ov-row" data-exam-go="${index}"><span class="exam-ov-num">№ ${index + 1}</span><span class="exam-ov-text">${richText(question.prompt)}</span>${question.topic ? `<span class="exam-topic" translate="no">${escapeHTML(question.topic)}</span>` : ''}<span class="exam-ov-state${done ? ' is-done' : ''}">${exam.marked.has(index) ? `${examIco('flag')} ` : ''}${done ? 'Answered' : 'Not answered'}</span></button>`);
+      rows.push(
+        `<button type="button" class="exam-ov-row" data-exam-go="${index}"><span class="exam-ov-num">№ ${index + 1}</span><span class="exam-ov-text">${richText(question.prompt)}</span>${question.topic ? `<span class="exam-topic" translate="no">${escapeHTML(question.topic)}</span>` : ''}<span class="exam-ov-state${done ? ' is-done' : ''}">${exam.marked.has(index) ? `${examIco('flag')} ` : ''}${done ? 'Answered' : 'Not answered'}</span></button>`
+      );
     }
     body = `<div class="exam-overview">${rows.join('')}</div>`;
   } else {
@@ -305,7 +342,9 @@ function renderExam(focusSelector = '') {
     const marked = exam.marked.has(run.index);
     const pickerOpts = [];
     for (let index = range.start; index < range.end; index += 1) {
-      pickerOpts.push(`<option value="${index}"${index === run.index ? ' selected' : ''}>Question № ${index + 1}</option>`);
+      pickerOpts.push(
+        `<option value="${index}"${index === run.index ? ' selected' : ''}>Question № ${index + 1}</option>`
+      );
     }
     body = `<div class="exam-nav">
         <button type="button" class="exam-icon-btn" data-exam="prev" aria-label="Previous question"${run.index <= range.start ? ' disabled' : ''}>${examIco('chev-left')}</button>
@@ -323,7 +362,7 @@ function renderExam(focusSelector = '') {
       ${exam.feedback ? `<div class="exam-feedback ${exam.feedbackOk ? 'is-ok' : 'is-bad'}" role="status">${escapeHTML(exam.feedback)}</div>` : ''}`;
   }
   const hasNextStage = !isStepMode && exam.stages.length && exam.stageIndex < exam.stages.length - 1;
-  const left = (range.end - range.start) - examAnsweredInRange(run, range.start, range.end);
+  const left = range.end - range.start - examAnsweredInRange(run, range.start, range.end);
   let footBtn;
   let footLine;
   if (isStepMode) {
@@ -331,18 +370,24 @@ function renderExam(focusSelector = '') {
       footBtn = `<button type="button" class="exam-btn exam-btn-blue exam-finish" data-exam="submit">Submit answer</button>`;
       footLine = 'Pick an answer and press Submit to check immediately.';
     } else {
-      const nextOpen = exam.locked.findIndex((isDone) => !isDone);
-      footBtn = nextOpen >= 0
-        ? `<button type="button" class="exam-btn exam-btn-blue exam-finish" data-exam="nextopen">Next question</button>`
-        : `<button type="button" class="exam-btn exam-btn-blue exam-finish" data-exam="finish">Finish</button>`;
-      footLine = nextOpen >= 0 ? 'Continue to the next question.' : 'All questions submitted. Press Finish to see your results.';
+      const nextOpen = exam.locked.findIndex(isDone => !isDone);
+      footBtn =
+        nextOpen >= 0
+          ? `<button type="button" class="exam-btn exam-btn-blue exam-finish" data-exam="nextopen">Next question</button>`
+          : `<button type="button" class="exam-btn exam-btn-blue exam-finish" data-exam="finish">Finish</button>`;
+      footLine =
+        nextOpen >= 0 ? 'Continue to the next question.' : 'All questions submitted. Press Finish to see your results.';
     }
   } else if (hasNextStage) {
     footBtn = `<button type="button" class="exam-btn exam-btn-blue exam-finish" data-exam="nextstage"${left ? ' aria-describedby="examLeft"' : ''}>Next stage</button>`;
-    footLine = left ? `Answer every question in this stage to continue (${left} left).` : 'Stage complete. Press Next stage to lock it and continue.';
+    footLine = left
+      ? `Answer every question in this stage to continue (${left} left).`
+      : 'Stage complete. Press Next stage to lock it and continue.';
   } else {
     footBtn = `<button type="button" class="exam-btn exam-finish" data-exam="finish"${left ? ' aria-describedby="examLeft"' : ''}>Finish</button>`;
-    footLine = left ? `Answer every question to finish (${left} left).` : 'All questions answered. Press Finish to see your results.';
+    footLine = left
+      ? `Answer every question to finish (${left} left).`
+      : 'All questions answered. Press Finish to see your results.';
   }
   $('#playStage').innerHTML = `<div class="exam">
     ${examInfoHTML(run)}
@@ -384,18 +429,29 @@ function examSubmitStep(run) {
     if (!ok) exam.lives = Math.max(0, exam.lives - 1);
     exam.feedbackOk = ok;
     exam.feedback = ok ? `Correct! Streak: ${exam.streak}.` : `Wrong — 1 life lost (${exam.lives} left).`;
-    if (exam.lives <= 0) { finishExam(false, 'lives'); return; }
+    if (exam.lives <= 0) {
+      finishExam(false, 'lives');
+      return;
+    }
   } else if (cfg.rule === 'timebank') {
     const delta = ok ? cfg.bankBonus : -cfg.bankPenalty;
     exam.endAt = Math.max(Date.now(), exam.endAt + delta * 1000);
     exam.lastDelta = delta >= 0 ? `+${delta}s` : `${delta}s`;
     exam.feedbackOk = ok;
-    exam.feedback = ok ? `Correct! +${cfg.bankBonus}s added to your clock.` : `Wrong! -${cfg.bankPenalty}s deducted from your clock.`;
-    if (exam.endAt <= Date.now()) { finishExam(true); return; }
+    exam.feedback = ok
+      ? `Correct! +${cfg.bankBonus}s added to your clock.`
+      : `Wrong! -${cfg.bankPenalty}s deducted from your clock.`;
+    if (exam.endAt <= Date.now()) {
+      finishExam(true);
+      return;
+    }
     examStartTimer(run);
   }
-  const nextOpen = exam.locked.findIndex((done) => !done);
-  if (nextOpen < 0) { finishExam(false); return; }
+  const nextOpen = exam.locked.findIndex(done => !done);
+  if (nextOpen < 0) {
+    finishExam(false);
+    return;
+  }
   renderExam('[data-exam="nextopen"]');
 }
 
@@ -409,29 +465,60 @@ function bindExam(run) {
     run.exam.feedback = '';
     renderExam(focus);
   };
-  stage.querySelectorAll('[data-exam-go]').forEach((button) => button.addEventListener('click', () => go(Number(button.dataset.examGo), button.closest('.exam-boxes') ? `[data-exam-go="${button.dataset.examGo}"]` : '.exam-question')));
-  $('#examPick')?.addEventListener('change', (event) => go(Number(event.target.value), '#examPick'));
-  stage.querySelectorAll('[data-exam]').forEach((button) => button.addEventListener('click', () => {
-    const action = button.dataset.exam;
-    if (action === 'prev') go(run.index - 1, run.index - 1 > range.start ? '[data-exam="prev"]' : '[data-exam="next"]');
-    else if (action === 'next') go(run.index + 1, run.index + 1 < range.end - 1 ? '[data-exam="next"]' : '[data-exam="prev"]');
-    else if (action === 'overview') { run.exam.overview = !run.exam.overview; run.exam.note = ''; renderExam('[data-exam="overview"]'); }
-    else if (action === 'mark') { if (run.exam.marked.has(run.index)) run.exam.marked.delete(run.index); else run.exam.marked.add(run.index); renderExam('[data-exam="mark"]'); }
-    else if (action === 'submit') examSubmitStep(run);
-    else if (action === 'nextopen') { const idx = run.exam.locked.findIndex((done) => !done); if (idx >= 0) go(idx, '.exam-question'); else finishExam(false); }
-    else if (action === 'nextstage') examAdvanceStage(run, false);
-    else if (action === 'finish') finishExam(false);
-  }));
-  stage.querySelectorAll('[data-exam-opt]').forEach((button) => button.addEventListener('click', () => examPick(run, Number(button.dataset.examOpt))));
-  stage.querySelectorAll('[data-exam-conf]').forEach((button) => button.addEventListener('click', () => {
-    if (run.exam.cfg.rule !== 'standard' && run.exam.locked[run.index]) return;
-    run.exam.conf[run.index] = button.dataset.examConf;
-    renderExam(`[data-exam-conf="${button.dataset.examConf}"]`);
-  }));
+  stage
+    .querySelectorAll('[data-exam-go]')
+    .forEach(button =>
+      button.addEventListener('click', () =>
+        go(
+          Number(button.dataset.examGo),
+          button.closest('.exam-boxes') ? `[data-exam-go="${button.dataset.examGo}"]` : '.exam-question'
+        )
+      )
+    );
+  $('#examPick')?.addEventListener('change', event => go(Number(event.target.value), '#examPick'));
+  stage.querySelectorAll('[data-exam]').forEach(button =>
+    button.addEventListener('click', () => {
+      const action = button.dataset.exam;
+      if (action === 'prev')
+        go(run.index - 1, run.index - 1 > range.start ? '[data-exam="prev"]' : '[data-exam="next"]');
+      else if (action === 'next')
+        go(run.index + 1, run.index + 1 < range.end - 1 ? '[data-exam="next"]' : '[data-exam="prev"]');
+      else if (action === 'overview') {
+        run.exam.overview = !run.exam.overview;
+        run.exam.note = '';
+        renderExam('[data-exam="overview"]');
+      } else if (action === 'mark') {
+        if (run.exam.marked.has(run.index)) run.exam.marked.delete(run.index);
+        else run.exam.marked.add(run.index);
+        renderExam('[data-exam="mark"]');
+      } else if (action === 'submit') examSubmitStep(run);
+      else if (action === 'nextopen') {
+        const idx = run.exam.locked.findIndex(done => !done);
+        if (idx >= 0) go(idx, '.exam-question');
+        else finishExam(false);
+      } else if (action === 'nextstage') examAdvanceStage(run, false);
+      else if (action === 'finish') finishExam(false);
+    })
+  );
+  stage
+    .querySelectorAll('[data-exam-opt]')
+    .forEach(button => button.addEventListener('click', () => examPick(run, Number(button.dataset.examOpt))));
+  stage.querySelectorAll('[data-exam-conf]').forEach(button =>
+    button.addEventListener('click', () => {
+      if (run.exam.cfg.rule !== 'standard' && run.exam.locked[run.index]) return;
+      run.exam.conf[run.index] = button.dataset.examConf;
+      renderExam(`[data-exam-conf="${button.dataset.examConf}"]`);
+    })
+  );
   const typed = $('#examTyped');
   if (typed) {
-    typed.addEventListener('input', () => { const value = typed.value.trim() ? typed.value : null; const was = run.exam.answers[run.index] !== null; run.exam.answers[run.index] = value; if (was !== (value !== null)) examRefreshCounts(run); });
-    typed.addEventListener('keydown', (event) => {
+    typed.addEventListener('input', () => {
+      const value = typed.value.trim() ? typed.value : null;
+      const was = run.exam.answers[run.index] !== null;
+      run.exam.answers[run.index] = value;
+      if (was !== (value !== null)) examRefreshCounts(run);
+    });
+    typed.addEventListener('keydown', event => {
       if (event.key === 'Enter') {
         event.preventDefault();
         if (run.exam.cfg.rule !== 'standard') examSubmitStep(run);
@@ -445,13 +532,20 @@ function bindExam(run) {
 function examRefreshCounts(run) {
   const range = examActiveRange(run);
   const answered = examAnsweredInRange(run, range.start, range.end);
-  const left = (range.end - range.start) - answered;
+  const left = range.end - range.start - answered;
   const counter = $('#examCount');
   if (counter) counter.textContent = String(answered);
   const box = $(`[data-exam-go="${run.index}"]`);
-  if (box) box.setAttribute('aria-label', `Question ${run.index + 1}${run.exam.answers[run.index] !== null ? ', answered' : ''}`);
+  if (box)
+    box.setAttribute(
+      'aria-label',
+      `Question ${run.index + 1}${run.exam.answers[run.index] !== null ? ', answered' : ''}`
+    );
   const line = $('#examLeft');
-  if (line && run.exam.cfg.rule === 'standard') line.textContent = left ? `Answer every question to finish (${left} left).` : 'All questions answered. Press Finish to see your results.';
+  if (line && run.exam.cfg.rule === 'standard')
+    line.textContent = left
+      ? `Answer every question to finish (${left} left).`
+      : 'All questions answered. Press Finish to see your results.';
 }
 
 function examPick(run, index) {
@@ -459,7 +553,8 @@ function examPick(run, index) {
   const question = run.questions[run.index];
   if (question.multi) {
     const picked = new Set(choiceList(run.exam.answers[run.index]));
-    if (picked.has(index)) picked.delete(index); else picked.add(index);
+    if (picked.has(index)) picked.delete(index);
+    else picked.add(index);
     run.exam.answers[run.index] = picked.size ? [...picked].sort((a, b) => a - b) : null;
   } else run.exam.answers[run.index] = index;
   run.exam.note = '';
@@ -490,19 +585,27 @@ function finishExam(timedOut, reason = '') {
   exam.timedOut = timedOut;
   exam.endReason = reason || (timedOut ? 'timeout' : 'done');
   exam.usedMs = Date.now() - run.startedAt;
-  exam.evals = run.questions.map((question, index) => examQuestionEval(question, exam.answers[index], exam.conf[index], cfg));
-  run.answered = exam.answers.filter((answer) => answer !== null).length;
-  run.correct = exam.evals.filter((ev) => ev.ok).length;
+  exam.evals = run.questions.map((question, index) =>
+    examQuestionEval(question, exam.answers[index], exam.conf[index], cfg)
+  );
+  run.answered = exam.answers.filter(answer => answer !== null).length;
+  run.correct = exam.evals.filter(ev => ev.ok).length;
   const rawScore = exam.evals.reduce((sum, ev) => sum + ev.earned, 0);
   exam.maxScore = exam.evals.reduce((sum, ev) => sum + ev.max, 0);
   run.score = Math.max(0, Math.round(rawScore * 100) / 100);
   exam.pct = exam.maxScore > 0 ? Math.max(0, Math.min(100, Math.round((run.score / exam.maxScore) * 100))) : 0;
   exam.passed = cfg.grading && cfg.pass > 0 ? exam.pct >= cfg.pass : null;
   exam.grade = cfg.grading ? examGradeLabel(exam.pct, cfg.grades) : '';
-  exam.confidentMistakes = exam.evals.filter((ev) => ev.confidentMistake).length;
-  exam.review = Math.max(0, exam.evals.findIndex((ev) => !ev.ok));
+  exam.confidentMistakes = exam.evals.filter(ev => ev.confidentMistake).length;
+  exam.review = Math.max(
+    0,
+    exam.evals.findIndex(ev => !ev.ok)
+  );
   if (typeof recordExamMemory === 'function') {
-    recordExamMemory(run.quiz, run.questions.map((q, idx) => ({ orig: q.orig, ok: exam.evals[idx].ok })));
+    recordExamMemory(
+      run.quiz,
+      run.questions.map((q, idx) => ({ orig: q.orig, ok: exam.evals[idx].ok }))
+    );
   }
   sqSound('finish');
   renderExamResults();
@@ -523,13 +626,22 @@ function examReviewHTML(run) {
   } else {
     const right = correctOf(question);
     const picks = choiceList(answer);
-    rows = question.options.map((option, optionIndex) => {
-      const isRight = right.includes(optionIndex);
-      const picked = picks.includes(optionIndex);
-      const cls = isRight ? 'is-ok' : picked ? 'is-bad' : '';
-      const tag = isRight && picked ? `${examIco('check')}Your answer, correct` : isRight ? `${examIco('check')}Correct answer` : picked ? `${examIco('x')}Your answer` : '';
-      return `<div class="exam-rev ${cls}${picked ? ' is-picked' : ''}"><span class="exam-radio" aria-hidden="true"></span><span class="exam-rev-text">${richText(option)}</span>${tag ? `<span class="exam-rev-tag">${tag}</span>` : ''}</div>`;
-    }).join('');
+    rows = question.options
+      .map((option, optionIndex) => {
+        const isRight = right.includes(optionIndex);
+        const picked = picks.includes(optionIndex);
+        const cls = isRight ? 'is-ok' : picked ? 'is-bad' : '';
+        const tag =
+          isRight && picked
+            ? `${examIco('check')}Your answer, correct`
+            : isRight
+              ? `${examIco('check')}Correct answer`
+              : picked
+                ? `${examIco('x')}Your answer`
+                : '';
+        return `<div class="exam-rev ${cls}${picked ? ' is-picked' : ''}"><span class="exam-radio" aria-hidden="true"></span><span class="exam-rev-text">${richText(option)}</span>${tag ? `<span class="exam-rev-tag">${tag}</span>` : ''}</div>`;
+      })
+      .join('');
   }
   const metaBits = [`Question № ${index + 1}`];
   if (question.topic) metaBits.push(question.topic);
@@ -566,22 +678,30 @@ function renderExamResults() {
   const minutes = Math.floor(exam.usedMs / 60000);
   const seconds = Math.floor((exam.usedMs % 60000) / 1000);
   const headline = exam.endReason === 'lives' ? 'Out of lives' : exam.timedOut ? 'Time is up' : 'Test finished';
-  const subtitle = exam.endReason === 'lives'
-    ? `You answered ${run.answered} of ${total} questions (best streak: ${exam.bestStreak}).`
-    : exam.timedOut
-      ? `${run.answered} of ${total} questions answered before the time ran out.`
-      : `All ${total} questions answered.`;
+  const subtitle =
+    exam.endReason === 'lives'
+      ? `You answered ${run.answered} of ${total} questions (best streak: ${exam.bestStreak}).`
+      : exam.timedOut
+        ? `${run.answered} of ${total} questions answered before the time ran out.`
+        : `All ${total} questions answered.`;
   const customScore = Boolean(cfg.grading || cfg.confidence);
   const scoreDisplay = customScore
     ? `${examFmtPts(run.score)} / ${examFmtPts(exam.maxScore)} (${exam.pct}%)`
     : run.score.toLocaleString();
   const gradeBits = [];
-  if (exam.passed !== null) gradeBits.push(`<span class="exam-badge ${exam.passed ? 'is-ok' : 'is-bad'}">${exam.passed ? 'PASS' : 'FAIL'} (${cfg.pass}% needed)</span>`);
+  if (exam.passed !== null)
+    gradeBits.push(
+      `<span class="exam-badge ${exam.passed ? 'is-ok' : 'is-bad'}">${exam.passed ? 'PASS' : 'FAIL'} (${cfg.pass}% needed)</span>`
+    );
   if (exam.grade) gradeBits.push(`<span class="exam-badge">${escapeHTML(`Grade: ${exam.grade}`)}</span>`);
-  if (cfg.confidence && exam.confidentMistakes > 0) gradeBits.push(`<span class="exam-badge is-bad">${exam.confidentMistakes} confident mistake${exam.confidentMistakes === 1 ? '' : 's'}</span>`);
-  const filterButtons = cfg.confidence && exam.confidentMistakes > 0
-    ? `<div class="exam-filters"><button type="button" class="exam-conf-btn${exam.reviewFilter === 'all' ? ' is-on' : ''}" data-exam-filter="all">All</button><button type="button" class="exam-conf-btn${exam.reviewFilter === 'wrong' ? ' is-on' : ''}" data-exam-filter="wrong">Wrong</button><button type="button" class="exam-conf-btn${exam.reviewFilter === 'confident' ? ' is-on' : ''}" data-exam-filter="confident">Confident mistakes (${exam.confidentMistakes})</button></div>`
-    : '';
+  if (cfg.confidence && exam.confidentMistakes > 0)
+    gradeBits.push(
+      `<span class="exam-badge is-bad">${exam.confidentMistakes} confident mistake${exam.confidentMistakes === 1 ? '' : 's'}</span>`
+    );
+  const filterButtons =
+    cfg.confidence && exam.confidentMistakes > 0
+      ? `<div class="exam-filters"><button type="button" class="exam-conf-btn${exam.reviewFilter === 'all' ? ' is-on' : ''}" data-exam-filter="all">All</button><button type="button" class="exam-conf-btn${exam.reviewFilter === 'wrong' ? ' is-on' : ''}" data-exam-filter="wrong">Wrong</button><button type="button" class="exam-conf-btn${exam.reviewFilter === 'confident' ? ' is-on' : ''}" data-exam-filter="confident">Confident mistakes (${exam.confidentMistakes})</button></div>`
+      : '';
   $('#playStage').innerHTML = `<div class="exam">
     <section class="exam-panel exam-result-head">
       <div class="exam-result-title">
@@ -604,16 +724,37 @@ function renderExamResults() {
       <div id="examHomework"></div>
     </section>
   </div>`;
-  const showReview = () => { $('#examReview').innerHTML = examReviewHTML(run); hydrateMedia($('#examReview')); $$('[data-exam-review]').forEach((box) => box.classList.toggle('is-current', Number(box.dataset.examReview) === exam.review)); };
-  $$('[data-exam-review]').forEach((box) => box.addEventListener('click', () => { exam.review = Number(box.dataset.examReview); showReview(); }));
-  $$('[data-exam-filter]').forEach((btn) => btn.addEventListener('click', () => {
-    exam.reviewFilter = btn.dataset.examFilter;
-    const first = exam.evals.findIndex((ev) => (exam.reviewFilter === 'confident' ? ev.confidentMistake : exam.reviewFilter === 'wrong' ? !ev.ok : true));
-    if (first >= 0) exam.review = first;
-    renderExamResults();
-  }));
-  $('#examResetMem')?.addEventListener('click', () => { if (typeof clearExamMemory === 'function') clearExamMemory(run.quiz); toast('Exam seen/missed memory cleared.'); });
+  const showReview = () => {
+    $('#examReview').innerHTML = examReviewHTML(run);
+    hydrateMedia($('#examReview'));
+    $$('[data-exam-review]').forEach(box =>
+      box.classList.toggle('is-current', Number(box.dataset.examReview) === exam.review)
+    );
+  };
+  $$('[data-exam-review]').forEach(box =>
+    box.addEventListener('click', () => {
+      exam.review = Number(box.dataset.examReview);
+      showReview();
+    })
+  );
+  $$('[data-exam-filter]').forEach(btn =>
+    btn.addEventListener('click', () => {
+      exam.reviewFilter = btn.dataset.examFilter;
+      const first = exam.evals.findIndex(ev =>
+        exam.reviewFilter === 'confident' ? ev.confidentMistake : exam.reviewFilter === 'wrong' ? !ev.ok : true
+      );
+      if (first >= 0) exam.review = first;
+      renderExamResults();
+    })
+  );
+  $('#examResetMem')?.addEventListener('click', () => {
+    if (typeof clearExamMemory === 'function') clearExamMemory(run.quiz);
+    toast('Exam seen/missed memory cleared.');
+  });
   $('#examAgain')?.addEventListener('click', () => startExam(run.quiz, prepareQuizQuestions(run.quiz)));
-  $('#examDone')?.addEventListener('click', () => { state.localRun = null; setView('dashboard'); });
+  $('#examDone')?.addEventListener('click', () => {
+    state.localRun = null;
+    setView('dashboard');
+  });
   hydrateMedia($('#playStage'));
 }

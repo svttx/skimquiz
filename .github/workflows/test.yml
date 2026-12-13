@@ -1,0 +1,53 @@
+# Runs on every push and pull request. The badge in the README shows the result.
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    name: Build, security and server tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm test
+
+  browser:
+    name: Browser tests (Wi-Fi hub)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - name: Run the browser tests, each against a fresh hub
+        run: |
+          status=0
+          for t in kinds_solo kinds_live kinds_graded kinds_builder kinds_sheets demo xss translation teams remote media; do
+            dir=$(mktemp -d)
+            PORT=8899 DATA_DIR=$dir TRUST_PROXY=1 ADMIN_TOKEN=adm1n-secret DATA_KEY=ci-test-key node lan-hub.mjs > /dev/null 2>&1 &
+            hub=$!
+            sleep 1.5
+            out=$(timeout 300 python tests/${t}_e2e.py http://127.0.0.1:8899 2>&1) || true
+            last=$(echo "$out" | tail -1)
+            echo "$t: $last"
+            if echo "$out" | grep -q '^FAIL' || ! echo "$last" | grep -Eq ' 0 failed$| 0 broken$|^PASS'; then status=1; echo "$out" | grep -E 'FAIL|Error' | head -20; fi
+            kill $hub; wait $hub 2>/dev/null
+          done
+          exit $status

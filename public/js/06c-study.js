@@ -19,12 +19,12 @@ function deckHash(title, count) {
   return h.toString(36);
 }
 
-const getMasteryMap = (key) => hwGet(MASTERY_PREFIX + key, {});
+const getMasteryMap = key => hwGet(MASTERY_PREFIX + key, {});
 const saveMasteryMap = (key, map) => hwSet(MASTERY_PREFIX + key, map);
-const getFsrsMap = (key) => hwGet(FSRS_PREFIX + key, {});
+const getFsrsMap = key => hwGet(FSRS_PREFIX + key, {});
 const saveFsrsMap = (key, map) => hwSet(FSRS_PREFIX + key, map);
 const getTicketPrefs = () => ({ studyMode: 'classic', scheduler: 'simple', examDays: 0, ...hwGet(TK_PREFS_KEY, {}) });
-const saveTicketPrefs = (prefs) => hwSet(TK_PREFS_KEY, prefs);
+const saveTicketPrefs = prefs => hwSet(TK_PREFS_KEY, prefs);
 
 // Smart spaced insertion: places item `offset` positions ahead in queue without duplicating it if already queued soon.
 function requeueAt(queue, item, offset) {
@@ -35,29 +35,231 @@ function requeueAt(queue, item, offset) {
 /* ==================== SMART LOCAL NLP TICKET GRADER (ZERO AI / ZERO API) ==================== */
 const TK_STOPWORDS = new Set([
   // English filler & function words
-  'i', 'me', 'my', 'we', 'our', 'you', 'your', 'he', 'she', 'it', 'its', 'they', 'them', 'their',
-  'a', 'an', 'the', 'is', 'am', 'are', 'was', 'were', 'be', 'been', 'being', 'have', 'has', 'had',
-  'do', 'does', 'did', 'will', 'would', 'could', 'should', 'can', 'may', 'might', 'must',
-  'to', 'of', 'in', 'on', 'at', 'by', 'for', 'with', 'about', 'into', 'from', 'up', 'down', 'out', 'over', 'under',
-  'and', 'or', 'but', 'so', 'if', 'then', 'than', 'that', 'this', 'these', 'those', 'there', 'here',
-  'not', 'no', 'yes', 'all', 'any', 'some', 'such', 'only', 'just', 'very', 'really', 'also', 'too',
-  'think', 'guess', 'maybe', 'probably', 'basically', 'like', 'something', 'anything', 'thing', 'things', 'stuff',
-  'thats', 'whats', 'dont', 'cant', 'wont', 'im', 'ive', 'etc', 'eg', 'ie', 'vs', 'versus',
-  'what', 'which', 'who', 'whom', 'how', 'when', 'where', 'why', 'well', 'now', 'still', 'more', 'most',
+  'i',
+  'me',
+  'my',
+  'we',
+  'our',
+  'you',
+  'your',
+  'he',
+  'she',
+  'it',
+  'its',
+  'they',
+  'them',
+  'their',
+  'a',
+  'an',
+  'the',
+  'is',
+  'am',
+  'are',
+  'was',
+  'were',
+  'be',
+  'been',
+  'being',
+  'have',
+  'has',
+  'had',
+  'do',
+  'does',
+  'did',
+  'will',
+  'would',
+  'could',
+  'should',
+  'can',
+  'may',
+  'might',
+  'must',
+  'to',
+  'of',
+  'in',
+  'on',
+  'at',
+  'by',
+  'for',
+  'with',
+  'about',
+  'into',
+  'from',
+  'up',
+  'down',
+  'out',
+  'over',
+  'under',
+  'and',
+  'or',
+  'but',
+  'so',
+  'if',
+  'then',
+  'than',
+  'that',
+  'this',
+  'these',
+  'those',
+  'there',
+  'here',
+  'not',
+  'no',
+  'yes',
+  'all',
+  'any',
+  'some',
+  'such',
+  'only',
+  'just',
+  'very',
+  'really',
+  'also',
+  'too',
+  'think',
+  'guess',
+  'maybe',
+  'probably',
+  'basically',
+  'like',
+  'something',
+  'anything',
+  'thing',
+  'things',
+  'stuff',
+  'thats',
+  'whats',
+  'dont',
+  'cant',
+  'wont',
+  'im',
+  'ive',
+  'etc',
+  'eg',
+  'ie',
+  'vs',
+  'versus',
+  'what',
+  'which',
+  'who',
+  'whom',
+  'how',
+  'when',
+  'where',
+  'why',
+  'well',
+  'now',
+  'still',
+  'more',
+  'most',
   // Russian / Cyrillic filler & function words
-  'я', 'ты', 'он', 'она', 'оно', 'мы', 'вы', 'они', 'мне', 'мой', 'моя', 'наш', 'ваш', 'его', 'её', 'их',
-  'это', 'этот', 'эта', 'эти', 'то', 'тот', 'та', 'те', 'так', 'такой', 'как', 'что', 'чтобы', 'кто', 'где', 'когда',
-  'и', 'а', 'но', 'да', 'или', 'либо', 'не', 'ни', 'же', 'бы', 'ли', 'ну', 'вот', 'тут', 'там', 'уже', 'ещё', 'еще',
-  'в', 'во', 'на', 'с', 'со', 'по', 'для', 'из', 'от', 'до', 'за', 'под', 'над', 'при', 'про', 'без', 'о', 'об', 'к', 'ко', 'у',
-  'типа', 'вроде', 'наверное', 'думаю', 'кажется', 'короче', 'просто', 'примерно', 'вообще', 'кстати',
-  'все', 'всё', 'весь', 'вся', 'быть', 'есть', 'был', 'была', 'было', 'были', 'будет', 'можно', 'нужно', 'надо', 'потом', 'далее',
+  'я',
+  'ты',
+  'он',
+  'она',
+  'оно',
+  'мы',
+  'вы',
+  'они',
+  'мне',
+  'мой',
+  'моя',
+  'наш',
+  'ваш',
+  'его',
+  'её',
+  'их',
+  'это',
+  'этот',
+  'эта',
+  'эти',
+  'то',
+  'тот',
+  'та',
+  'те',
+  'так',
+  'такой',
+  'как',
+  'что',
+  'чтобы',
+  'кто',
+  'где',
+  'когда',
+  'и',
+  'а',
+  'но',
+  'да',
+  'или',
+  'либо',
+  'не',
+  'ни',
+  'же',
+  'бы',
+  'ли',
+  'ну',
+  'вот',
+  'тут',
+  'там',
+  'уже',
+  'ещё',
+  'еще',
+  'в',
+  'во',
+  'на',
+  'с',
+  'со',
+  'по',
+  'для',
+  'из',
+  'от',
+  'до',
+  'за',
+  'под',
+  'над',
+  'при',
+  'про',
+  'без',
+  'о',
+  'об',
+  'к',
+  'ко',
+  'у',
+  'типа',
+  'вроде',
+  'наверное',
+  'думаю',
+  'кажется',
+  'короче',
+  'просто',
+  'примерно',
+  'вообще',
+  'кстати',
+  'все',
+  'всё',
+  'весь',
+  'вся',
+  'быть',
+  'есть',
+  'был',
+  'была',
+  'было',
+  'были',
+  'будет',
+  'можно',
+  'нужно',
+  'надо',
+  'потом',
+  'далее',
 ]);
 
 function tkStem(word) {
   if (word.length <= 3 || /\d/.test(word)) return word;
   // Cyrillic suffix stripping
   if (/[\u0400-\u04FF]/.test(word)) {
-    const ru = word.replace(/(?:иями|ями|ами|овать|евать|ание|ение|ость|ого|его|ому|ему|ими|ыми|ая|яя|ое|ее|ые|ие|ов|ев|ей|ом|ем|ам|ям|ах|ях|ую|юю|ий|ый|ой|ать|ять|ить|[уяаоеыию])$/, '');
+    const ru = word.replace(
+      /(?:иями|ями|ами|овать|евать|ание|ение|ость|ого|его|ому|ему|ими|ыми|ая|яя|ое|ее|ые|ие|ов|ев|ей|ом|ем|ам|ям|ах|ях|ую|юю|ий|ый|ой|ать|ять|ить|[уяаоеыию])$/,
+      ''
+    );
     return ru.length >= 3 ? ru : word;
   }
   // English suffix stripping
@@ -66,7 +268,10 @@ function tkStem(word) {
 }
 
 function tkTokenize(text, keepStop = false) {
-  const raw = String(text ?? '').toLowerCase().replace(/ё/g, 'е').replace(/['’`]/g, '');
+  const raw = String(text ?? '')
+    .toLowerCase()
+    .replace(/ё/g, 'е')
+    .replace(/['’`]/g, '');
   const matches = raw.match(/[a-z\u00C0-\u024F\u0400-\u04FF0-9]+(?:[./_-][a-z0-9]+)*/g) || [];
   const out = [];
   matches.forEach((word, pos) => {
@@ -99,7 +304,7 @@ function tkDamerau(a, b) {
 
 function tkTrigramDice(a, b) {
   if (a.length < 3 || b.length < 3) return 0;
-  const grams = (s) => {
+  const grams = s => {
     const map = new Map();
     for (let i = 0; i <= s.length - 3; i += 1) {
       const g = s.slice(i, i + 3);
@@ -142,7 +347,9 @@ function buildDeckIdf(tickets) {
   const df = new Map();
   const total = Math.max(1, tickets.length);
   for (const t of tickets) {
-    const seen = new Set(tkTokenize(`${t.title || ''} ${(t.anchors || []).join(' ')} ${t.answer || ''}`).map((tok) => tok.stem));
+    const seen = new Set(
+      tkTokenize(`${t.title || ''} ${(t.anchors || []).join(' ')} ${t.answer || ''}`).map(tok => tok.stem)
+    );
     for (const stem of seen) df.set(stem, (df.get(stem) || 0) + 1);
   }
   const idf = new Map();
@@ -158,11 +365,17 @@ function tkWeight(tok, idf) {
 function gradeTicketAnswer(userText, ticket, idf = null, overrides = null) {
   const userTokens = tkTokenize(userText);
   const overrideSet = overrides instanceof Set ? overrides : new Set(overrides || []);
-  const rawAnchors = ticket.anchors && ticket.anchors.length
-    ? ticket.anchors
-    : String(ticket.answer || '').replace(/([.!?;\n])\s+/g, '$1\u0000').split('\u0000').map((s) => s.trim()).filter((s) => s.length >= 12).slice(0, 6);
+  const rawAnchors =
+    ticket.anchors && ticket.anchors.length
+      ? ticket.anchors
+      : String(ticket.answer || '')
+          .replace(/([.!?;\n])\s+/g, '$1\u0000')
+          .split('\u0000')
+          .map(s => s.trim())
+          .filter(s => s.length >= 12)
+          .slice(0, 6);
 
-  const matchSet = (targetTokens) => {
+  const matchSet = targetTokens => {
     if (!targetTokens.length) return { score: 0, matched: [], firstPos: -1 };
     let totalW = 0;
     let hitW = 0;
@@ -175,7 +388,11 @@ function gradeTicketAnswer(userText, ticket, idf = null, overrides = null) {
       let bestPos = -1;
       for (const cand of userTokens) {
         const sim = tkWordSim(target, cand);
-        if (sim > bestSim) { bestSim = sim; bestPos = cand.pos; if (sim === 1) break; }
+        if (sim > bestSim) {
+          bestSim = sim;
+          bestPos = cand.pos;
+          if (sim === 1) break;
+        }
       }
       if (bestSim > 0) {
         hitW += w * bestSim;
@@ -204,7 +421,7 @@ function gradeTicketAnswer(userText, ticket, idf = null, overrides = null) {
   });
 
   // Check step order among matched anchors
-  const ordered = anchors.filter((a) => a.status !== 'missed' && a.firstPos >= 0);
+  const ordered = anchors.filter(a => a.status !== 'missed' && a.firstPos >= 0);
   let inversions = 0;
   for (let i = 0; i < ordered.length; i += 1) {
     for (let j = i + 1; j < ordered.length; j += 1) {
@@ -218,23 +435,42 @@ function gradeTicketAnswer(userText, ticket, idf = null, overrides = null) {
   const anchorAvg = anchors.length ? anchors.reduce((sum, a) => sum + a.score, 0) / anchors.length : fullRes.score;
   const combined = anchors.length && fullTokens.length ? anchorAvg * 0.72 + fullRes.score * 0.28 : anchorAvg;
   const pct = Math.round(Math.max(0, Math.min(1, combined)) * 100);
-  const hitCount = anchors.filter((a) => a.status === 'hit').length;
-  const partialCount = anchors.filter((a) => a.status === 'partial').length;
+  const hitCount = anchors.filter(a => a.status === 'hit').length;
+  const partialCount = anchors.filter(a => a.status === 'partial').length;
   const suggestion = pct >= 75 ? 'good' : pct >= 40 ? 'shaky' : 'again';
-  return { pct, anchors, hitCount, partialCount, totalAnchors: anchors.length, outOfOrder, fullPct: Math.round(fullRes.score * 100), suggestion, wordCount: userTokens.length };
+  return {
+    pct,
+    anchors,
+    hitCount,
+    partialCount,
+    totalAnchors: anchors.length,
+    outOfOrder,
+    fullPct: Math.round(fullRes.score * 100),
+    suggestion,
+    wordCount: userTokens.length,
+  };
 }
 
 function buildTicketCloze(ticket, idf = null) {
   const text = String(ticket.answer || '');
   const words = [...text.matchAll(/[A-Za-z\u00C0-\u024F\u0400-\u04FF0-9]+(?:[./_-][A-Za-z0-9]+)*/g)];
-  const scored = words.map((m, idx) => {
-    const raw = m[0];
-    const lower = raw.toLowerCase().replace(/ё/g, 'е');
-    const isNum = /\d/.test(lower);
-    if (!isNum && (lower.length < 4 || TK_STOPWORDS.has(lower))) return null;
-    const tok = { raw: lower, stem: tkStem(lower), isNum };
-    return { idx, start: m.index, end: m.index + raw.length, raw, tok, score: tkWeight(tok, idf) + (raw[0] === raw[0].toUpperCase() && m.index > 0 ? 0.35 : 0) };
-  }).filter(Boolean);
+  const scored = words
+    .map((m, idx) => {
+      const raw = m[0];
+      const lower = raw.toLowerCase().replace(/ё/g, 'е');
+      const isNum = /\d/.test(lower);
+      if (!isNum && (lower.length < 4 || TK_STOPWORDS.has(lower))) return null;
+      const tok = { raw: lower, stem: tkStem(lower), isNum };
+      return {
+        idx,
+        start: m.index,
+        end: m.index + raw.length,
+        raw,
+        tok,
+        score: tkWeight(tok, idf) + (raw[0] === raw[0].toUpperCase() && m.index > 0 ? 0.35 : 0),
+      };
+    })
+    .filter(Boolean);
   scored.sort((a, b) => b.score - a.score);
   const blanks = [];
   const usedStems = new Set();
@@ -242,7 +478,7 @@ function buildTicketCloze(ticket, idf = null) {
   for (const item of scored) {
     if (blanks.length >= maxBlanks) break;
     if (usedStems.has(item.tok.stem)) continue;
-    if (blanks.some((b) => Math.abs(b.idx - item.idx) <= 2)) continue;
+    if (blanks.some(b => Math.abs(b.idx - item.idx) <= 2)) continue;
     usedStems.add(item.tok.stem);
     blanks.push(item);
   }
@@ -279,7 +515,14 @@ function fsrsUpdate(card, rate, now = Date.now()) {
     s = prev.s ? prev.s * gain : 3.0;
   }
   const intervalDays = rate === 'again' ? 0.01 : Math.max(0.5, s * 0.9);
-  return { s: Number(s.toFixed(2)), d: Number(d.toFixed(2)), reps, lapses, last: now, due: now + intervalDays * DAY_MS };
+  return {
+    s: Number(s.toFixed(2)),
+    d: Number(d.toFixed(2)),
+    reps,
+    lapses,
+    last: now,
+    due: now + intervalDays * DAY_MS,
+  };
 }
 
 /* ==================== 1. UNI EXAM TICKETS MEMORIZER ==================== */
@@ -289,7 +532,7 @@ function startLocalTickets(quiz) {
   const prefs = getTicketPrefs();
   const studyMode = quiz.studyMode || prefs.studyMode || 'classic';
   const scheduler = quiz.scheduler || prefs.scheduler || 'simple';
-  const examDays = quiz.examDays !== null && quiz.examDays !== undefined ? quiz.examDays : (Number(prefs.examDays) || 0);
+  const examDays = quiz.examDays !== null && quiz.examDays !== undefined ? quiz.examDays : Number(prefs.examDays) || 0;
   state.localRun = {
     kind: 'tickets',
     quiz,
@@ -317,7 +560,12 @@ function startLocalTickets(quiz) {
     defenseScores: [],
   };
   setView('play');
-  $('#playModeLabel').textContent = studyMode === 'write' ? 'UNI TICKET DEFENSE' : studyMode === 'cloze' ? 'UNI TICKET · CLOZE' : 'EXAM TICKETS · MASTERY';
+  $('#playModeLabel').textContent =
+    studyMode === 'write'
+      ? 'UNI TICKET DEFENSE'
+      : studyMode === 'cloze'
+        ? 'UNI TICKET · CLOZE'
+        : 'EXAM TICKETS · MASTERY';
   renderTicketsView();
 }
 
@@ -326,12 +574,18 @@ function ticketsMasteredCount(run) {
 }
 
 function resetTicketCardState(run) {
-  if (run.speech) { try { run.speech.stop(); } catch {} run.speech = null; }
+  if (run.speech) {
+    try {
+      run.speech.stop();
+    } catch {}
+    run.speech = null;
+  }
   run.stage = 0;
   run.draft = '';
   run.grade = null;
   run.overrides = new Set();
-  run.cloze = run.studyMode === 'cloze' && run.current ? buildTicketCloze(run.quiz.tickets[run.current.index], run.idf) : null;
+  run.cloze =
+    run.studyMode === 'cloze' && run.current ? buildTicketCloze(run.quiz.tickets[run.current.index], run.idf) : null;
   run.clozeInputs = run.cloze ? run.cloze.blanks.map(() => '') : [];
   run.clozeChecked = false;
 }
@@ -342,7 +596,12 @@ function startTicketSprint(run, size, forcedMode = '') {
     run.studyMode = forcedMode;
     saveTicketPrefs({ studyMode: run.studyMode, scheduler: run.scheduler, examDays: run.examDays });
   }
-  $('#playModeLabel').textContent = run.studyMode === 'write' ? 'UNI TICKET DEFENSE' : run.studyMode === 'cloze' ? 'UNI TICKET · CLOZE' : 'EXAM TICKETS · MASTERY';
+  $('#playModeLabel').textContent =
+    run.studyMode === 'write'
+      ? 'UNI TICKET DEFENSE'
+      : run.studyMode === 'cloze'
+        ? 'UNI TICKET · CLOZE'
+        : 'EXAM TICKETS · MASTERY';
   run.sprintSize = size;
   run.defenseScores = [];
   const indices = run.quiz.tickets.map((_, i) => i);
@@ -351,11 +610,11 @@ function startTicketSprint(run, size, forcedMode = '') {
     const targetMs = Date.now() + (run.examDays > 0 ? run.examDays * DAY_MS : 0);
     pool = [...indices].sort((a, b) => fsrsRecall(run.fsrs[a], targetMs) - fsrsRecall(run.fsrs[b], targetMs));
   } else {
-    const weak = indices.filter((i) => run.mastery[i] !== 2);
-    const rest = indices.filter((i) => run.mastery[i] === 2);
+    const weak = indices.filter(i => run.mastery[i] !== 2);
+    const rest = indices.filter(i => run.mastery[i] === 2);
     pool = weak.length ? weak : rest;
   }
-  const chosen = (size > 0 ? pool.slice(0, size) : pool).map((i) => ({ index: i, misses: 0 }));
+  const chosen = (size > 0 ? pool.slice(0, size) : pool).map(i => ({ index: i, misses: 0 }));
   run.queue = chosen;
   run.sprintTotal = chosen.length;
   run.sprintDone = 0;
@@ -367,7 +626,7 @@ function startTicketSprint(run, size, forcedMode = '') {
 
 function startRandomTicketExam(run) {
   stopLocalTimer();
-  const unmastered = run.quiz.tickets.map((_, i) => i).filter((i) => run.mastery[i] !== 2);
+  const unmastered = run.quiz.tickets.map((_, i) => i).filter(i => run.mastery[i] !== 2);
   const pool = unmastered.length ? unmastered : run.quiz.tickets.map((_, i) => i);
   const pick = pool[Math.floor(Math.random() * pool.length)];
   run.mode = 'exam';
@@ -387,9 +646,17 @@ function renderTicketsView() {
   if (run.mode === 'menu') {
     stopLocalTimer();
     const weakCount = total - mastered;
-    const avgExamRecall = run.scheduler === 'fsrs' && total
-      ? Math.round((run.quiz.tickets.reduce((sum, _, i) => sum + fsrsRecall(run.fsrs[i], Date.now() + (run.examDays || 0) * DAY_MS), 0) / total) * 100)
-      : null;
+    const avgExamRecall =
+      run.scheduler === 'fsrs' && total
+        ? Math.round(
+            (run.quiz.tickets.reduce(
+              (sum, _, i) => sum + fsrsRecall(run.fsrs[i], Date.now() + (run.examDays || 0) * DAY_MS),
+              0
+            ) /
+              total) *
+              100
+          )
+        : null;
     $('#playStage').innerHTML = `<div class="play-card">
       <div class="play-progress-row"><span>EXAM TICKET DECK</span><span>${mastered} / ${total} MASTERED (${pct}%)</span></div>
       <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
@@ -422,16 +689,18 @@ function renderTicketsView() {
     </div>`;
     $('#tkStartDefense')?.addEventListener('click', () => startTicketSprint(run, 5, 'write'));
     $('#tkStartCloze')?.addEventListener('click', () => startTicketSprint(run, 5, 'cloze'));
-    $('#tkSchedMode')?.addEventListener('change', (e) => {
+    $('#tkSchedMode')?.addEventListener('change', e => {
       run.scheduler = e.target.value;
       saveTicketPrefs({ studyMode: run.studyMode, scheduler: run.scheduler, examDays: run.examDays });
       renderTicketsView();
     });
-    $('#tkExamDays')?.addEventListener('input', (e) => {
+    $('#tkExamDays')?.addEventListener('input', e => {
       run.examDays = Math.max(0, Math.min(365, Number.parseInt(e.target.value, 10) || 0));
       saveTicketPrefs({ studyMode: run.studyMode, scheduler: run.scheduler, examDays: run.examDays });
     });
-    $$('[data-tk-sprint]').forEach((btn) => btn.addEventListener('click', () => startTicketSprint(run, Number(btn.dataset.tkSprint), 'classic')));
+    $$('[data-tk-sprint]').forEach(btn =>
+      btn.addEventListener('click', () => startTicketSprint(run, Number(btn.dataset.tkSprint), 'classic'))
+    );
     $('#tkExamSim')?.addEventListener('click', () => startRandomTicketExam(run));
     $('#tkReset')?.addEventListener('click', () => {
       if (!window.confirm('Reset mastery and FSRS progress for this ticket deck?')) return;
@@ -460,7 +729,10 @@ function renderTicketsView() {
       </div>
     </div>`;
     $('#tkNextSprint')?.addEventListener('click', () => startTicketSprint(run, run.sprintSize || 5, run.studyMode));
-    $('#tkBackMenu')?.addEventListener('click', () => { run.mode = 'menu'; renderTicketsView(); });
+    $('#tkBackMenu')?.addEventListener('click', () => {
+      run.mode = 'menu';
+      renderTicketsView();
+    });
     return;
   }
 
@@ -488,7 +760,9 @@ function renderTicketsView() {
           <strong>Coverage: ${g.pct}%</strong>
           <span>${g.hitCount} of ${g.totalAnchors} key points covered${g.partialCount ? ` · ${g.partialCount} partial` : ''}${g.outOfOrder ? ' · Out of order' : ''}</span>
         </div>
-        <ul class="ticket-check-list">${g.anchors.map((a) => `
+        <ul class="ticket-check-list">${g.anchors
+          .map(
+            a => `
           <li class="tk-a-${a.status}">
             <span class="tk-a-badge">${a.status === 'hit' ? '✓' : a.status === 'partial' ? '~' : '✗'}</span>
             <div class="tk-a-body">
@@ -496,7 +770,9 @@ function renderTicketsView() {
               ${a.matched.length ? `<div class="muted" style="font-size:12px">Matched: ${escapeHTML(a.matched.slice(0, 6).join(', '))}</div>` : ''}
             </div>
             ${a.status !== 'hit' ? `<button type="button" class="small-button" data-tk-override="${a.index}">Count as covered</button>` : a.forced ? '<span class="muted" style="font-size:12px">Overridden</span>' : ''}
-          </li>`).join('')}
+          </li>`
+          )
+          .join('')}
         </ul>
       </div>`;
     }
@@ -522,12 +798,14 @@ function renderTicketsView() {
     interactiveHTML = `<div class="ticket-cloze"><div class="fb-label">FILL IN THE BLANKS</div><p class="tk-cloze-p">${html}</p><div class="actions" style="margin-top:8px"><button type="button" class="button button-primary" id="tkCheckCloze">Check blanks</button></div></div>`;
   }
 
-  const anchorsHTML = hasAnchors && run.stage >= 1 && !run.grade
-    ? `<div class="ticket-anchors"><div class="fb-label">MEMORY ANCHORS</div><ul>${ticket.anchors.map((a) => `<li>${escapeHTML(a)}</li>`).join('')}</ul></div>`
-    : '';
-  const answerHTML = run.stage >= 2
-    ? `<div class="ticket-answer"><div class="fb-label">FULL ANSWER</div><p>${escapeHTML(ticket.answer).replace(/\n/g, '<br>')}</p></div>`
-    : '';
+  const anchorsHTML =
+    hasAnchors && run.stage >= 1 && !run.grade
+      ? `<div class="ticket-anchors"><div class="fb-label">MEMORY ANCHORS</div><ul>${ticket.anchors.map(a => `<li>${escapeHTML(a)}</li>`).join('')}</ul></div>`
+      : '';
+  const answerHTML =
+    run.stage >= 2
+      ? `<div class="ticket-answer"><div class="fb-label">FULL ANSWER</div><p>${escapeHTML(ticket.answer).replace(/\n/g, '<br>')}</p></div>`
+      : '';
 
   const rec = run.grade?.suggestion || '';
   let controls = '';
@@ -536,7 +814,8 @@ function renderTicketsView() {
   } else if (run.stage === 1) {
     controls = '<button class="button button-primary" id="tkShowAnswer">Reveal full answer</button>';
   } else if (isExam) {
-    controls = '<button class="button" id="tkDrawAnother">Draw another ticket</button><button class="button button-primary" id="tkMarkMastered">Mark mastered &amp; draw next</button><button class="small-button" id="tkBackMenu">Deck overview</button>';
+    controls =
+      '<button class="button" id="tkDrawAnother">Draw another ticket</button><button class="button button-primary" id="tkMarkMastered">Mark mastered &amp; draw next</button><button class="small-button" id="tkBackMenu">Deck overview</button>';
   } else {
     controls = `<button class="button ${rec === 'again' ? 'button-primary' : 'button-danger-soft'}" data-tk-rate="again">${run.scheduler === 'fsrs' ? 'Blank (review soon)' : 'Blank (back in 2)'}</button>
       <button class="button${rec === 'shaky' ? ' button-primary' : ''}" data-tk-rate="shaky">${run.scheduler === 'fsrs' ? 'Shaky' : 'Shaky (back in 5)'}</button>
@@ -564,7 +843,7 @@ function renderTicketsView() {
 
   if (isExam && run.examEndsAt && run.stage < 2) {
     const el = $('#tkExamTimer');
-    tickSeconds(state, 'localTimer', run.examEndsAt, (sec) => {
+    tickSeconds(state, 'localTimer', run.examEndsAt, sec => {
       if (state.localRun !== run || run.mode !== 'exam') return false;
       if (el?.isConnected) {
         const m = Math.floor(sec / 60);
@@ -577,94 +856,132 @@ function renderTicketsView() {
     stopLocalTimer();
   }
 
-  $('#tkUserInput')?.addEventListener('input', (e) => { run.draft = e.target.value; });
+  $('#tkUserInput')?.addEventListener('input', e => {
+    run.draft = e.target.value;
+  });
   $('#tkCheckAnswer')?.addEventListener('click', () => {
     run.grade = gradeTicketAnswer(run.draft, ticket, run.idf, run.overrides);
     run.stage = 2;
     renderTicketsView();
   });
   $('#tkVoiceBtn')?.addEventListener('click', () => {
-    if (run.speech) { try { run.speech.stop(); } catch {} run.speech = null; renderTicketsView(); return; }
+    if (run.speech) {
+      try {
+        run.speech.stop();
+      } catch {}
+      run.speech = null;
+      renderTicketsView();
+      return;
+    }
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) return;
     const recObj = new SR();
     recObj.continuous = true;
     recObj.interimResults = false;
     recObj.lang = document.documentElement.lang || navigator.language || 'en-US';
-    recObj.onresult = (ev) => {
+    recObj.onresult = ev => {
       let chunk = '';
       for (let i = ev.resultIndex; i < ev.results.length; i += 1) chunk += ev.results[i][0].transcript + ' ';
       run.draft = `${run.draft} ${chunk}`.trim();
       const box = $('#tkUserInput');
       if (box) box.value = run.draft;
     };
-    recObj.onend = () => { run.speech = null; const btn = $('#tkVoiceBtn'); if (btn) btn.textContent = 'Speak answer'; };
+    recObj.onend = () => {
+      run.speech = null;
+      const btn = $('#tkVoiceBtn');
+      if (btn) btn.textContent = 'Speak answer';
+    };
     run.speech = recObj;
     recObj.start();
     const btn = $('#tkVoiceBtn');
     if (btn) btn.textContent = 'Stop dictation';
   });
-  $$('[data-tk-override]').forEach((btn) => btn.addEventListener('click', () => {
-    run.overrides.add(Number(btn.dataset.tkOverride));
-    run.grade = gradeTicketAnswer(run.draft, ticket, run.idf, run.overrides);
-    renderTicketsView();
-  }));
-  $$('[data-tk-cloze]').forEach((input) => input.addEventListener('input', (e) => {
-    run.clozeInputs[Number(e.target.dataset.tkCloze)] = e.target.value;
-  }));
+  $$('[data-tk-override]').forEach(btn =>
+    btn.addEventListener('click', () => {
+      run.overrides.add(Number(btn.dataset.tkOverride));
+      run.grade = gradeTicketAnswer(run.draft, ticket, run.idf, run.overrides);
+      renderTicketsView();
+    })
+  );
+  $$('[data-tk-cloze]').forEach(input =>
+    input.addEventListener('input', e => {
+      run.clozeInputs[Number(e.target.dataset.tkCloze)] = e.target.value;
+    })
+  );
   $('#tkCheckCloze')?.addEventListener('click', () => {
     run.clozeChecked = true;
     run.stage = 2;
     renderTicketsView();
   });
-  $('#tkShowAnchors')?.addEventListener('click', () => { run.stage = 1; renderTicketsView(); });
-  $('#tkShowAnswer')?.addEventListener('click', () => { run.stage = 2; renderTicketsView(); });
-  $('#tkBackMenu')?.addEventListener('click', () => { run.mode = 'menu'; renderTicketsView(); });
+  $('#tkShowAnchors')?.addEventListener('click', () => {
+    run.stage = 1;
+    renderTicketsView();
+  });
+  $('#tkShowAnswer')?.addEventListener('click', () => {
+    run.stage = 2;
+    renderTicketsView();
+  });
+  $('#tkBackMenu')?.addEventListener('click', () => {
+    run.mode = 'menu';
+    renderTicketsView();
+  });
   $('#tkDrawAnother')?.addEventListener('click', () => startRandomTicketExam(run));
   $('#tkMarkMastered')?.addEventListener('click', () => {
     run.mastery[item.index] = 2;
-    if (run.scheduler === 'fsrs') { run.fsrs[item.index] = fsrsUpdate(run.fsrs[item.index], 'good'); saveFsrsMap(run.key, run.fsrs); }
+    if (run.scheduler === 'fsrs') {
+      run.fsrs[item.index] = fsrsUpdate(run.fsrs[item.index], 'good');
+      saveFsrsMap(run.key, run.fsrs);
+    }
     saveMasteryMap(run.key, run.mastery);
     startRandomTicketExam(run);
   });
-  $$('[data-tk-rate]').forEach((btn) => btn.addEventListener('click', () => {
-    const rate = btn.dataset.tkRate;
-    if (run.grade) run.defenseScores.push(run.grade.pct);
-    if (run.scheduler === 'fsrs') {
-      run.fsrs[item.index] = fsrsUpdate(run.fsrs[item.index], rate);
-      saveFsrsMap(run.key, run.fsrs);
-    }
-    if (rate === 'again') {
-      run.mastery[item.index] = 0;
-      item.misses += 1;
-      requeueAt(run.queue, item, 2);
-    } else if (rate === 'shaky') {
-      run.mastery[item.index] = 1;
-      requeueAt(run.queue, item, 5);
-    } else {
-      run.mastery[item.index] = 2;
-      run.sprintDone += 1;
-    }
-    saveMasteryMap(run.key, run.mastery);
-    run.current = run.queue.shift() || null;
-    resetTicketCardState(run);
-    if (!run.current) run.mode = 'done';
-    renderTicketsView();
-  }));
+  $$('[data-tk-rate]').forEach(btn =>
+    btn.addEventListener('click', () => {
+      const rate = btn.dataset.tkRate;
+      if (run.grade) run.defenseScores.push(run.grade.pct);
+      if (run.scheduler === 'fsrs') {
+        run.fsrs[item.index] = fsrsUpdate(run.fsrs[item.index], rate);
+        saveFsrsMap(run.key, run.fsrs);
+      }
+      if (rate === 'again') {
+        run.mastery[item.index] = 0;
+        item.misses += 1;
+        requeueAt(run.queue, item, 2);
+      } else if (rate === 'shaky') {
+        run.mastery[item.index] = 1;
+        requeueAt(run.queue, item, 5);
+      } else {
+        run.mastery[item.index] = 2;
+        run.sprintDone += 1;
+      }
+      saveMasteryMap(run.key, run.mastery);
+      run.current = run.queue.shift() || null;
+      resetTicketCardState(run);
+      if (!run.current) run.mode = 'done';
+      renderTicketsView();
+    })
+  );
 }
 
 /* ==================== 2. MASTERY DRILL (ANY QUIZ, 5 AT A TIME) ==================== */
 function startMasteryDrill(quizOrRecord) {
   stopLocalTimer();
   let quiz;
-  try { quiz = typeof quizOrRecord.raw === 'string' ? parseMarkdownQuiz(quizOrRecord.raw) : quizOrRecord; }
-  catch (error) { toast(error.message, 'error'); return; }
+  try {
+    quiz = typeof quizOrRecord.raw === 'string' ? parseMarkdownQuiz(quizOrRecord.raw) : quizOrRecord;
+  } catch (error) {
+    toast(error.message, 'error');
+    return;
+  }
   if (quiz.type === 'tickets') return startLocalTickets(quiz);
   if (quiz.type !== 'quiz' && quiz.type !== 'passage') return startLocalQuiz(quiz);
   // Mastery Drill repeats multiple-choice and typed questions; polls, ordering, matching and the other types are left out here.
   if (quiz.questions?.some(isSpecial)) {
-    quiz = { ...quiz, questions: quiz.questions.filter((q) => !isSpecial(q)) };
-    if (!quiz.questions.length) { toast('Mastery Drill uses multiple-choice and typed questions, and this quiz has none.', 'error'); return; }
+    quiz = { ...quiz, questions: quiz.questions.filter(q => !isSpecial(q)) };
+    if (!quiz.questions.length) {
+      toast('Mastery Drill uses multiple-choice and typed questions, and this quiz has none.', 'error');
+      return;
+    }
   }
 
   const questions = prepareQuizQuestions(quiz, { all: true }); // a memory drill uses the whole question pool
@@ -690,8 +1007,11 @@ function startMasteryDrill(quizOrRecord) {
 
 function loadNextDrillChunk(run) {
   const slice = run.all.slice(run.chunkStart, run.chunkStart + run.chunkSize);
-  if (!slice.length) { renderDrillComplete(run); return; }
-  run.queue = slice.map((q) => ({ q, hits: 0, need: 1 }));
+  if (!slice.length) {
+    renderDrillComplete(run);
+    return;
+  }
+  run.queue = slice.map(q => ({ q, hits: 0, need: 1 }));
   run.chunkTotal = slice.length;
   run.chunkMastered = 0;
   run.current = run.queue.shift();
@@ -735,29 +1055,44 @@ function renderDrillQuestion() {
   </div>`;
   hydrateMedia($('#playStage'));
 
-  $$('[data-drill-option]').forEach((btn) => btn.addEventListener('click', () => {
-    if (run.locked) return;
-    const idx = Number(btn.dataset.drillOption);
-    if (question.multi) {
-      const picked = new Set(choiceList(run.selected));
-      if (picked.has(idx)) picked.delete(idx); else picked.add(idx);
-      run.selected = picked.size ? [...picked].sort((a, b) => a - b) : null;
-      const hint = $('#multiHint');
-      if (hint) hint.textContent = run.selected ? `${run.selected.length} selected · select all that apply` : 'Select all that apply';
-    } else run.selected = idx;
-    const picks = choiceList(run.selected);
-    $$('[data-drill-option]').forEach((b) => {
-      const on = picks.includes(Number(b.dataset.drillOption));
-      b.classList.toggle('selected', on);
-      if (question.multi) b.setAttribute('aria-pressed', String(on));
-    });
-    $('#drillContinue').disabled = run.selected === null;
-  }));
+  $$('[data-drill-option]').forEach(btn =>
+    btn.addEventListener('click', () => {
+      if (run.locked) return;
+      const idx = Number(btn.dataset.drillOption);
+      if (question.multi) {
+        const picked = new Set(choiceList(run.selected));
+        if (picked.has(idx)) picked.delete(idx);
+        else picked.add(idx);
+        run.selected = picked.size ? [...picked].sort((a, b) => a - b) : null;
+        const hint = $('#multiHint');
+        if (hint)
+          hint.textContent = run.selected
+            ? `${run.selected.length} selected · select all that apply`
+            : 'Select all that apply';
+      } else run.selected = idx;
+      const picks = choiceList(run.selected);
+      $$('[data-drill-option]').forEach(b => {
+        const on = picks.includes(Number(b.dataset.drillOption));
+        b.classList.toggle('selected', on);
+        if (question.multi) b.setAttribute('aria-pressed', String(on));
+      });
+      $('#drillContinue').disabled = run.selected === null;
+    })
+  );
 
   const typedBox = $('#drillTyped');
   if (typedBox) {
-    typedBox.addEventListener('input', () => { if (run.locked) return; run.selected = typedBox.value.trim() ? typedBox.value : null; $('#drillContinue').disabled = run.selected === null; });
-    typedBox.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); $('#drillContinue').click(); } });
+    typedBox.addEventListener('input', () => {
+      if (run.locked) return;
+      run.selected = typedBox.value.trim() ? typedBox.value : null;
+      $('#drillContinue').disabled = run.selected === null;
+    });
+    typedBox.addEventListener('keydown', event => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        $('#drillContinue').click();
+      }
+    });
     typedBox.focus({ preventScroll: true });
   }
 
@@ -766,8 +1101,11 @@ function renderDrillQuestion() {
     run.locked = true;
     const ok = choiceOk(question, run.selected);
     sqResultSound(ok);
-    if (typedBox) { typedBox.disabled = true; typedBox.classList.add(ok ? 'ok' : 'bad'); }
-    $$('[data-drill-option]').forEach((b) => {
+    if (typedBox) {
+      typedBox.disabled = true;
+      typedBox.classList.add(ok ? 'ok' : 'bad');
+    }
+    $$('[data-drill-option]').forEach(b => {
       const o = Number(b.dataset.drillOption);
       b.disabled = true;
       b.classList.toggle('correct', correctOf(question).includes(o));
@@ -797,7 +1135,10 @@ function renderDrillQuestion() {
     const nextBtn = $('#drillContinue');
     nextBtn.disabled = false;
     nextBtn.textContent = 'Next →';
-    nextBtn.onclick = () => { run.current = run.queue.shift() || null; renderDrillQuestion(); };
+    nextBtn.onclick = () => {
+      run.current = run.queue.shift() || null;
+      renderDrillQuestion();
+    };
   });
 }
 
@@ -808,12 +1149,22 @@ function renderDrillComplete(run) {
     <div class="result-score">100%</div>
     <h2>All ${run.all.length} questions mastered!</h2>
     <p>You locked in every question in <strong>${escapeHTML(run.quiz.title)}</strong>.</p>
-    ${run.homework ? '' : `<div class="actions" style="justify-content:center;margin-top:8px">
+    ${
+      run.homework
+        ? ''
+        : `<div class="actions" style="justify-content:center;margin-top:8px">
       <button class="button button-primary" id="drillAgain">Drill again</button>
       <button class="button" id="drillDone">Back to dashboard</button>
-    </div>`}
+    </div>`
+    }
   </div>`;
-  if (run.homework) { homeworkFinish(run); return; }
+  if (run.homework) {
+    homeworkFinish(run);
+    return;
+  }
   $('#drillAgain')?.addEventListener('click', () => startMasteryDrill(run.quiz));
-  $('#drillDone')?.addEventListener('click', () => { state.localRun = null; setView('dashboard'); });
+  $('#drillDone')?.addEventListener('click', () => {
+    state.localRun = null;
+    setView('dashboard');
+  });
 }

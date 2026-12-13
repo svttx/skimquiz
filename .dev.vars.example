@@ -1,0 +1,6 @@
+# Secrets for SkimQuiz on Cloudflare. The "Deploy to Cloudflare" page asks for these.
+# DATA_KEY encrypts saved results, answer keys and student-code checks on the server.
+# Use a long random value (at least 32 characters) and keep a copy somewhere safe:
+# without it, saved results cannot be read and class codes cannot be checked.
+# Make one with: node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+DATA_KEY=

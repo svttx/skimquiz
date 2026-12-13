@@ -22,6 +22,7 @@ async def answer(p, q):
     else: await p.locator('.play-option').nth(q['correct'][0]).click()
     await p.click('#liveSubmitButton')
 async def main():
+    leaks = []
     async with async_playwright() as pw:
         b = await pw.chromium.launch(args=['--no-sandbox'])
         async def page(url):
@@ -49,7 +50,12 @@ async def main():
             await p.wait_for_timeout(400)
             ptxt = (await p.inner_text('#livePlayerStage')).replace('\n', ' ')[:110]
             print(qi, hq['kind'], 'right', stat['right'], 'got', stat['got'], 'leak' if leak else 'no-leak', '| host:', chart[:50].replace('\n',' '), '| phone:', ptxt)
+            leaks.append(bool(leak))
             if qi < 8: await t.click('#hostNextButton')
-        print('score', await t.evaluate("state.host.players[0].score"), 'errors', t.errs, p.errs)
+        score = await t.evaluate("state.host.players[0].score")
+        print('score', score, 'errors', t.errs, p.errs)
+        checks = [(score == 3000, 'every scored question marked right on the host (3000 points)'), (not any(leaks), 'no right answers sent to the phone'), (not t.errs and not p.errs, 'no page errors')]
+        for ok, name in checks: print(('PASS ' if ok else 'FAIL ') + name)
+        print(f"{sum(ok for ok, _ in checks)} passed, {sum(not ok for ok, _ in checks)} failed")
         await b.close()
 asyncio.run(main())

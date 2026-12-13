@@ -4,13 +4,27 @@
 import crypto from 'node:crypto';
 
 const BASE = process.argv[2] || 'http://127.0.0.1:8899';
-const sha = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
+const sha = t => crypto.createHash('sha256').update(String(t)).digest('hex');
 // Same as studentCodeKey in public/js/08b-homework.js.
-const codeKey = (hw, sid, code) => crypto.pbkdf2Sync(code.toUpperCase(), `skimquiz-code:${hw}:${sid}`, 100000, 32, 'sha256').toString('hex');
+const codeKey = (hw, sid, code) =>
+  crypto.pbkdf2Sync(code.toUpperCase(), `skimquiz-code:${hw}:${sid}`, 100000, 32, 'sha256').toString('hex');
 let pass = 0;
 let fail = 0;
-const ok = (cond, name) => { if (cond) { pass++; console.log('PASS', name); } else { fail++; console.log('FAIL', name); } };
-const call = (hw, method, body) => fetch(`${BASE}/api/hw/${hw}`, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+const ok = (cond, name) => {
+  if (cond) {
+    pass++;
+    console.log('PASS', name);
+  } else {
+    fail++;
+    console.log('FAIL', name);
+  }
+};
+const call = (hw, method, body) =>
+  fetch(`${BASE}/api/hw/${hw}`, {
+    method,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
 const run = crypto.randomBytes(4).toString('hex');
 const tok = crypto.randomBytes(24).toString('hex');
 const due = Date.now() + 3600e3;
@@ -19,7 +33,12 @@ const due = Date.now() + 3600e3;
 const hw = `codes-${run}`;
 const sid = 'abc234';
 const code = 'K7MQ2X';
-let r = await call(hw, 'PUT', { del: sha(tok), due, rv: 2, roster: { [sid]: codeKey(hw, sid, code), zzz234: codeKey(hw, 'zzz234', 'AAAAAA') } });
+let r = await call(hw, 'PUT', {
+  del: sha(tok),
+  due,
+  rv: 2,
+  roster: { [sid]: codeKey(hw, sid, code), zzz234: codeKey(hw, 'zzz234', 'AAAAAA') },
+});
 ok(r.ok, 'class homework with PBKDF2 code keys registers');
 r = await call(hw, 'POST', { check: 1, sid, code: codeKey(hw, sid, code) });
 ok(r.ok, 'right code key accepted');
@@ -36,7 +55,10 @@ r = await call(hw, 'POST', { sid, code: codeKey(hw, sid, code), s: 5 });
 ok(r.ok, 'hand-in with code key accepted');
 r = await fetch(`${BASE}/api/hw/${hw}`, { headers: { 'x-delete-token': tok } });
 const board = await r.json();
-ok(board.rows?.length === 1 && board.rows[0].sid === sid && !JSON.stringify(board).includes(codeKey(hw, sid, code)), 'one result, and the code key is not echoed back');
+ok(
+  board.rows?.length === 1 && board.rows[0].sid === sid && !JSON.stringify(board).includes(codeKey(hw, sid, code)),
+  'one result, and the code key is not echoed back'
+);
 
 // Older homework (plain SHA-256 roster) keeps working
 const old = `codes-old-${run}`;

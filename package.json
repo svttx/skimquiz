@@ -1,6 +1,6 @@
 {
   "name": "skimquiz",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Free, offline-first quiz, homework and live-game app for classrooms. Markdown quizzes, no tracking.",
   "private": true,
   "type": "module",
@@ -22,10 +22,14 @@
     "backup": "node scripts/backup.mjs",
     "deploy:compat": "node scripts/build-compat.mjs && node scripts/check-compat.mjs --compat && wrangler deploy --assets=dist-compat",
     "typecheck": "node scripts/check-syntax.mjs",
+    "test": "node scripts/test.mjs",
     "lan:build": "node scripts/build.mjs && node lan-hub.mjs --public=dist",
-    "bench": "node scripts/bench.mjs"
+    "bench": "node scripts/bench.mjs",
+    "format": "prettier --write \"public/**/*.js\" \"src/**/*.js\" lan-hub.mjs \"scripts/**/*.mjs\" \"tests/**/*.mjs\"",
+    "format:check": "prettier --check \"public/**/*.js\" \"src/**/*.js\" lan-hub.mjs \"scripts/**/*.mjs\" \"tests/**/*.mjs\""
   },
   "devDependencies": {
+    "prettier": "3.10.2",
     "wrangler": "^4.169.0"
   }
 }

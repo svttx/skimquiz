@@ -1,0 +1,16 @@
+node_modules
+dist
+dist-compat
+.wrangler
+data
+shares
+backups
+test-shots
+public/vendor
+public/i18n
+*.md
+*.json
+*.jsonc
+*.yml
+*.html
+*.css

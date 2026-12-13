@@ -1,7 +1,7 @@
 /*! SkimQuiz | Copyright (C) 2026 svttx (https://github.com/svttx) | AGPL-3.0-only with an attribution term: keep the credit. See LICENSE and NOTICE. */
 'use strict';
 
-const CACHE_NAME = 'skimquiz-shell-v119';
+const CACHE_NAME = 'skimquiz-shell-v121';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -45,45 +45,85 @@ const APP_SHELL = [
   '/assets/icon.svg',
 ];
 
-self.addEventListener('install', (event) => {
-  event.waitUntil((async () => {
-    const cache = await caches.open(CACHE_NAME);
-    await cache.addAll(APP_SHELL.map((url) => new Request(url, { cache: 'reload' })));
-    await self.skipWaiting();
-  })());
+self.addEventListener('install', event => {
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(CACHE_NAME);
+      await cache.addAll(APP_SHELL.map(url => new Request(url, { cache: 'reload' })));
+      await self.skipWaiting();
+    })()
+  );
 });
 
-self.addEventListener('activate', (event) => {
-  event.waitUntil((async () => {
-    const names = await caches.keys();
-    await Promise.all(names.filter((name) => (name.startsWith('skimquiz-shell-') || name.startsWith('sprintquiz-shell-')) && name !== CACHE_NAME).map((name) => caches.delete(name)));
-    await self.clients.claim();
-  })());
+self.addEventListener('activate', event => {
+  event.waitUntil(
+    (async () => {
+      const names = await caches.keys();
+      await Promise.all(
+        names
+          .filter(
+            name => (name.startsWith('skimquiz-shell-') || name.startsWith('sprintquiz-shell-')) && name !== CACHE_NAME
+          )
+          .map(name => caches.delete(name))
+      );
+      await self.clients.claim();
+    })()
+  );
 });
 
-self.addEventListener('fetch', (event) => {
+self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
-  if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname.startsWith('/room/') || url.pathname.startsWith('/packs/') || url.pathname.startsWith('/content/')) return;
+  if (
+    request.method !== 'GET' ||
+    url.origin !== self.location.origin ||
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/room/') ||
+    url.pathname.startsWith('/packs/') ||
+    url.pathname.startsWith('/content/')
+  )
+    return;
 
   if (request.mode === 'navigate') {
-    event.respondWith((async () => {
-      try {
-        const response = await fetch(request);
-        if (response.ok) {
-          const cache = await caches.open(CACHE_NAME);
-          cache.put('/', response.clone());
+    event.respondWith(
+      (async () => {
+        try {
+          const response = await fetch(request);
+          if (response.ok) {
+            const cache = await caches.open(CACHE_NAME);
+            cache.put('/', response.clone());
+          }
+          return response;
+        } catch {
+          return (await caches.match('/')) || (await caches.match('/index.html')) || Response.error();
         }
-        return response;
-      } catch {
-        return (await caches.match('/')) || (await caches.match('/index.html')) || Response.error();
-      }
-    })());
+      })()
+    );
     return;
   }
 
   if (url.pathname.startsWith('/i18n/')) {
-    event.respondWith((async () => {
+    event.respondWith(
+      (async () => {
+        try {
+          const response = await fetch(request);
+          if (response.ok && response.type === 'basic') {
+            const cache = await caches.open(CACHE_NAME);
+            cache.put(request, response.clone());
+          }
+          return response;
+        } catch {
+          return (await caches.match(request)) || Response.error();
+        }
+      })()
+    );
+    return;
+  }
+
+  event.respondWith(
+    (async () => {
+      const cached = await caches.match(request);
+      if (cached) return cached;
       try {
         const response = await fetch(request);
         if (response.ok && response.type === 'basic') {
@@ -92,24 +132,8 @@ self.addEventListener('fetch', (event) => {
         }
         return response;
       } catch {
-        return (await caches.match(request)) || Response.error();
+        return Response.error();
       }
-    })());
-    return;
-  }
-
-  event.respondWith((async () => {
-    const cached = await caches.match(request);
-    if (cached) return cached;
-    try {
-      const response = await fetch(request);
-      if (response.ok && response.type === 'basic') {
-        const cache = await caches.open(CACHE_NAME);
-        cache.put(request, response.clone());
-      }
-      return response;
-    } catch {
-      return Response.error();
-    }
-  })());
+    })()
+  );
 });

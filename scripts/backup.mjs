@@ -10,16 +10,25 @@ import { execFileSync } from 'node:child_process';
 
 const root = path.resolve(import.meta.dirname, '..');
 const dataDir = path.resolve(process.env.DATA_DIR || root);
-const parts = ['boards.enc', 'boards.json', 'shares', path.join('backups')].filter((name) => fs.existsSync(path.join(dataDir, name)));
-if (!parts.length) { console.log(`Nothing to back up in ${dataDir} yet (no results or shared quizzes).`); process.exit(0); }
+const parts = ['boards.enc', 'boards.json', 'shares', path.join('backups')].filter(name =>
+  fs.existsSync(path.join(dataDir, name))
+);
+if (!parts.length) {
+  console.log(`Nothing to back up in ${dataDir} yet (no results or shared quizzes).`);
+  process.exit(0);
+}
 const outDir = path.join(dataDir, 'backups');
 fs.mkdirSync(outDir, { recursive: true });
 const name = `skimquiz-full-${new Date().toISOString().replace(/[:T]/g, '-').slice(0, 16)}.tar.gz`;
 try {
   // `tar` ships with Linux, macOS and Windows 10+. Earlier full archives are left out so backups do not nest.
-  execFileSync('tar', ['-czf', path.join(outDir, name), '--exclude=backups/skimquiz-full-*', '-C', dataDir, ...parts], { stdio: 'inherit' });
+  execFileSync('tar', ['-czf', path.join(outDir, name), '--exclude=backups/skimquiz-full-*', '-C', dataDir, ...parts], {
+    stdio: 'inherit',
+  });
 } catch (error) {
   console.error(`Backup failed: ${error.message}. Is the "tar" command available?`);
   process.exit(1);
 }
-console.log(`Backup written: ${path.join(outDir, name)} (${(fs.statSync(path.join(outDir, name)).size / 1024).toFixed(0)} KB)`);
+console.log(
+  `Backup written: ${path.join(outDir, name)} (${(fs.statSync(path.join(outDir, name)).size / 1024).toFixed(0)} KB)`
+);

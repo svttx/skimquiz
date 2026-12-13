@@ -1,3 +1,7 @@
+**Quick check:** `npm test` builds the app and runs every Node test (security, student codes, server marking, graded homework,
+two penetration-test rounds), each against a fresh Wi-Fi hub on a free port. No Python, no browser, about a minute.
+GitHub runs it and the main browser tests on every push (`.github/workflows/test.yml`).
+
 # Tests
 
 The browser tests (`*.py`) need Python and Playwright: `pip install playwright && python3 -m playwright install chromium`. Pass the server's address to each test, for example `python3 tests/classroom_e2e.py http://127.0.0.1:8899`.

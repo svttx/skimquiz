@@ -6,8 +6,15 @@
 
 **Quiz games, homework and exams for your class, with real encryption and fair marking. Free, with no accounts, no ads and no tracking.**
 
-Runs on one laptop over the classroom Wi-Fi, on a school server, or on a free Cloudflare account.
+A free, open-source alternative to Kahoot and Wayground (Quizizz). Runs on one laptop over the classroom Wi-Fi, on a school
+server, or on a free Cloudflare account.
 
+**[Try it at skimquiz.site](https://skimquiz.site)** · [Demo quiz](examples/every-question-type.md) · [Security](SECURITY.md) · [Docs](docs/TECHNICAL.md) · [Changelog](CHANGELOG.md)
+<br>English · [Қазақша](README.kk.md) · [Русский](README.ru.md)
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/svttx/skimquiz)
+
+[![Tests](https://github.com/svttx/skimquiz/actions/workflows/test.yml/badge.svg)](https://github.com/svttx/skimquiz/actions/workflows/test.yml)
 [![Licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-blue)](LICENSE)
 [![Cost: $0/month](https://img.shields.io/badge/cost-%240%2Fmonth-brightgreen)](#how-much-server-it-needs)
 [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white)](#option-a-cloudflare-free-no-server-to-look-after)
@@ -21,8 +28,9 @@ Runs on one laptop over the classroom Wi-Fi, on a school server, or on a free Cl
 </div>
 
 > [!TIP]
-> **Try it in one minute:** install [Node.js](https://nodejs.org), then run `git clone https://github.com/svttx/skimquiz.git && cd skimquiz && npm run lan`,
-> open http://localhost:8787 and choose **Make a quiz › Demo: every question type**.
+> **Try it now:** open [skimquiz.site](https://skimquiz.site) and choose **Make a quiz › Demo: every question type**. Nothing to
+> install, no account. To run it on your own computer instead: install [Node.js](https://nodejs.org), then
+> `git clone https://github.com/svttx/skimquiz.git && cd skimquiz && npm run lan` and open http://localhost:8787.
 
 ## Features
 
@@ -49,7 +57,7 @@ Runs on one laptop over the classroom Wi-Fi, on a school server, or on a free Cl
 Most quiz apps put the answer key in the page and trust the student's browser to mark itself, so anyone who opens the
 developer tools can read every answer. SkimQuiz is built the other way round, and none of it costs anything. Homework for a
 class uses personal codes and device flags by default; server marking is one tick (**Quiz settings › Homework › Anti-cheat ›
-Graded by the server**).
+Check answers on the server**).
 
 ### What students cannot do
 
@@ -89,6 +97,14 @@ and server marking for an exam where the key never leaves the server.
 
 ### Encryption everywhere
 
+```
+Live game      host browser ──AES-GCM (key only in the #link)──▶ server relays ciphertext ──▶ player browsers
+Shared quiz    browser ──AES-GCM, random 128-bit key in the #link──▶ server stores ciphertext
+Student code   student browser: PBKDF2-SHA-256 ×100,000 ──▶ server: HMAC-SHA-256(DATA_KEY) ──▶ stored
+Graded work    link holds questions only ──▶ browser sends choices ──▶ server marks with the key it keeps
+At rest        everything the server keeps ──AES-GCM(DATA_KEY)──▶ storage
+```
+
 | What | How it is protected |
 |---|---|
 | Live games | A random 128-bit key lives only in the join link (after the `#`, which browsers never send to a server). Every message is **AES-GCM** encrypted on the device; the server relays data it cannot read. A typed room code alone cannot join: players prove they hold the link's key (SHA-256 join proof). |
@@ -111,8 +127,8 @@ codes, replayed and unsigned hand-ins, players sending teacher-only commands, ov
 pollution, script injection through every text field, and floods. See [tests/README.md](tests/README.md).
 
 **Honest limits:** the Wi-Fi hub on plain `http` cannot use the browser's encryption, so use it on a classroom network you
-trust (or put it behind https). Device flags make cheating visible, not impossible. Full details are in
-[docs/TECHNICAL.md](docs/TECHNICAL.md).
+trust (or put it behind https). Device flags make cheating visible, not impossible. [SECURITY.md](SECURITY.md) lists what a
+malicious server could still do, and how to report a problem.
 
 ## Screenshots
 
@@ -184,6 +200,20 @@ Stop it with **Ctrl + C**.
 ### Option A: Cloudflare (free, no server to look after)
 
 You need a free [Cloudflare account](https://dash.cloudflare.com/sign-up).
+
+**One click, no terminal (about 5 minutes):**
+
+1. Press [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/svttx/skimquiz)
+2. Sign in to Cloudflare and connect GitHub. Cloudflare copies SkimQuiz into your GitHub account and sets everything up.
+3. When it asks for **DATA_KEY**, paste a long random value: a password manager's 32+ character password works. Keep a copy
+   somewhere safe: it encrypts saved results and class codes, and they cannot be read without it.
+4. Press **Deploy**. Your address looks like `https://skimquiz.your-name.workers.dev`.
+
+**To update later:** in your copy on GitHub, open **Actions › Update from SkimQuiz › Run workflow**. Cloudflare deploys the
+new version by itself. (The one-click version serves the app files as they are; the terminal way below also minifies them and
+adds the copy for very old phones.)
+
+**Or with the terminal:**
 
 ```bash
 git clone https://github.com/svttx/skimquiz.git
@@ -267,7 +297,7 @@ measure your own machine.
 - **Cloudflare:** one Worker with Durable Objects (SQLite) for rooms, homework and shared quizzes.
 - **Wi-Fi hub / own server:** one Node.js file (`lan-hub.mjs`) with the same API, no packages needed.
 - **Crypto:** only the browser's built-in Web Crypto (AES-GCM, PBKDF2, HMAC, ECDSA P-256, SHA-256) and Node's `crypto`. No crypto libraries.
-- **Tests:** about 30 automatic test suites (browser and API), run against both servers. See [tests/README.md](tests/README.md).
+- **Tests:** about 30 automatic test suites (browser and API), run against both servers. `npm test` runs the build, security and server tests in about a minute with only Node; GitHub runs them and the main browser tests on every push. See [tests/README.md](tests/README.md).
 
 ## Make it yours
 
@@ -290,6 +320,11 @@ and Google Forms by pasting. A short script in the app exports a Google Form wit
 
 **Where are my quizzes kept?** In your browser. Make a backup file from **Settings** now and then, or share a quiz to get a link.
 
+## Contributing
+
+Bug reports, translations and code are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md).
+Security problems go privately through [SECURITY.md](SECURITY.md).
+
 ## Licence and credit
 
 SkimQuiz is © 2026 [svttx](https://github.com/svttx) and free software under the GNU Affero General Public License, version 3 only (`LICENSE`), with additional terms allowed by its section 7 (`NOTICE`).
@@ -300,8 +335,12 @@ SkimQuiz is © 2026 [svttx](https://github.com/svttx) and free software under th
 
 ## Support
 
+> [!NOTE]
+> **Deployed it, or used it with a class? Tell us.** SkimQuiz has no telemetry, so an issue or an ADOPTERS line is the only way
+> anyone knows it works. [Open a "We use SkimQuiz" issue](https://github.com/svttx/skimquiz/issues/new?template=we-use-skimquiz.md).
+
 SkimQuiz is free and has no ads, so hearing from real classrooms is what keeps it going. If you use it with a class:
-- add your school (or stay anonymous) to [ADOPTERS.md](ADOPTERS.md), or open a "We use SkimQuiz" issue;
+- add your school (or stay anonymous) to [ADOPTERS.md](ADOPTERS.md);
 - if you can, sign a short [letter of support](SUPPORT-LETTER.md) (English, Kazakh and Russian);
 - and star the repository so other teachers find it.
 

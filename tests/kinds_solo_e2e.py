@@ -36,5 +36,8 @@ async def main():
             await p.click('#localContinue'); await p.wait_for_timeout(200)
         res = await p.evaluate("({ score: state.localRun?.score, correct: state.localRun?.correct, text: document.querySelector('#playStage').innerText.slice(0, 200) })")
         print('result', res, 'errors', errs)
+        checks = [(res['correct'] == 6 and res['score'] == 3000 and '100%' in res['text'], 'every scored question marked right (6/6, 3000 points)'), (not errs, 'no page errors')]
+        for ok, name in checks: print(('PASS ' if ok else 'FAIL ') + name)
+        print(f"{sum(ok for ok, _ in checks)} passed, {sum(not ok for ok, _ in checks)} failed")
         await b.close()
 asyncio.run(main())

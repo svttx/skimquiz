@@ -1,0 +1,35 @@
+# One-click updates for your own copy of SkimQuiz (for example one made with the "Deploy to Cloudflare" button).
+# GitHub › your repository › Actions › "Update from SkimQuiz" › Run workflow.
+# It brings in the latest version from github.com/svttx/skimquiz and pushes it to your repository; Cloudflare then
+# deploys it by itself. If you changed the same lines as the update, it stops and tells you instead of guessing.
+name: Update from SkimQuiz
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    if: github.repository != 'svttx/skimquiz'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Bring in the latest SkimQuiz
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add skimquiz https://github.com/svttx/skimquiz.git
+          git fetch skimquiz main
+          if git merge-base --is-ancestor skimquiz/main HEAD; then
+            echo "Already up to date."
+            exit 0
+          fi
+          if ! git merge --no-edit --allow-unrelated-histories skimquiz/main; then
+            echo "::error::Your changes and the update touch the same lines. Merge skimquiz/main by hand (see README › Update)."
+            exit 1
+          fi
+          git push

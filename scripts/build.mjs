@@ -20,12 +20,23 @@ fs.rmSync(out, { recursive: true, force: true });
 fs.cpSync(src, out, { recursive: true });
 fs.cpSync(path.join(src, 'js'), path.join(out, 'js-es5'), { recursive: true });
 
-const run = (args) => {
-  if (process.platform === 'win32') execFileSync(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', 'npx', ...args], { cwd: root, stdio: 'inherit' });
+const run = args => {
+  if (process.platform === 'win32')
+    execFileSync(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', 'npx', ...args], { cwd: root, stdio: 'inherit' });
   else execFileSync('npx', args, { cwd: root, stdio: 'inherit' });
 };
-const common = ['--minify-whitespace', '--minify-syntax', '--legal-comments=inline', '--log-level=warning', '--allow-overwrite'];
-const list = (dir, ext) => fs.readdirSync(dir).filter((f) => f.endsWith(ext)).map((f) => path.join(dir, f));
+const common = [
+  '--minify-whitespace',
+  '--minify-syntax',
+  '--legal-comments=inline',
+  '--log-level=warning',
+  '--allow-overwrite',
+];
+const list = (dir, ext) =>
+  fs
+    .readdirSync(dir)
+    .filter(f => f.endsWith(ext))
+    .map(f => path.join(dir, f));
 
 // The app's scripts share one global scope (classic <script> tags): two files declaring the same top-level name stop the second
 // file from loading at all. Refuse to build when that happens.
@@ -33,22 +44,48 @@ const list = (dir, ext) => fs.readdirSync(dir).filter((f) => f.endsWith(ext)).ma
   const seen = new Map();
   const clashes = [];
   for (const file of list(path.join(root, 'public', 'js'), '.js')) {
-    for (const match of fs.readFileSync(file, 'utf8').matchAll(/^(?:const|let|var|class|function|async function)\s+([A-Za-z_$][\w$]*)/gm)) {
+    for (const match of fs
+      .readFileSync(file, 'utf8')
+      .matchAll(/^(?:const|let|var|class|function|async function)\s+([A-Za-z_$][\w$]*)/gm)) {
       const name = match[1];
-      if (seen.has(name) && seen.get(name) !== file) clashes.push(`${name}: ${path.basename(seen.get(name))} and ${path.basename(file)}`);
+      if (seen.has(name) && seen.get(name) !== file)
+        clashes.push(`${name}: ${path.basename(seen.get(name))} and ${path.basename(file)}`);
       else seen.set(name, file);
     }
   }
-  if (clashes.length) { console.error(`Two scripts declare the same top-level name:\n  ${clashes.join('\n  ')}`); process.exit(1); }
+  if (clashes.length) {
+    console.error(`Two scripts declare the same top-level name:\n  ${clashes.join('\n  ')}`);
+    process.exit(1);
+  }
 }
-const size = (files) => files.reduce((sum, f) => sum + fs.statSync(f).size, 0);
+const size = files => files.reduce((sum, f) => sum + fs.statSync(f).size, 0);
 
 const modern = list(path.join(out, 'js'), '.js');
 const old = list(path.join(out, 'js-es5'), '.js');
 const css = [...list(out, '.css'), ...list(path.join(out, 'packs'), '.css')];
 const before = size([...modern, ...css]);
-run(['--yes', 'esbuild@0.25', ...modern.filter((f) => !/00-(boot|loader)\.js$/.test(f)), ...css, ...common, '--outbase=' + out, '--outdir=' + out]);
+run([
+  '--yes',
+  'esbuild@0.25',
+  ...modern.filter(f => !/00-(boot|loader)\.js$/.test(f)),
+  ...css,
+  ...common,
+  '--outbase=' + out,
+  '--outdir=' + out,
+]);
 // The boot and loader scripts run first in every browser, so they are converted to ES2015 like the old-phone copy.
-run(['--yes', 'esbuild@0.25', ...modern.filter((f) => /00-(boot|loader)\.js$/.test(f)), path.join(out, 'sw.js'), path.join(out, 'qr.js'), ...common, '--target=es2015', '--outbase=' + out, '--outdir=' + out]);
+run([
+  '--yes',
+  'esbuild@0.25',
+  ...modern.filter(f => /00-(boot|loader)\.js$/.test(f)),
+  path.join(out, 'sw.js'),
+  path.join(out, 'qr.js'),
+  ...common,
+  '--target=es2015',
+  '--outbase=' + out,
+  '--outdir=' + out,
+]);
 run(['--yes', 'esbuild@0.25', ...old, ...common, '--target=es2015', '--outdir=' + path.join(out, 'js-es5')]);
-console.log(`Minified ${modern.length + css.length} files: ${(before / 1024).toFixed(0)} KB -> ${(size([...modern, ...css]) / 1024).toFixed(0)} KB. Old-phone copy: ${old.length} scripts in js-es5/. Output in dist/.`);
+console.log(
+  `Minified ${modern.length + css.length} files: ${(before / 1024).toFixed(0)} KB -> ${(size([...modern, ...css]) / 1024).toFixed(0)} KB. Old-phone copy: ${old.length} scripts in js-es5/. Output in dist/.`
+);

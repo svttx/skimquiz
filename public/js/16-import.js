@@ -9,12 +9,32 @@
 /* ---------- Quizlet ---------- */
 // Finds how terms and definitions are separated (Tab, " - ", comma or semicolon) and how cards are separated (new line or ";").
 function parseQuizlet(text) {
-  const source = String(text || '').replace(/\r\n?/g, '\n').trim();
+  const source = String(text || '')
+    .replace(/\r\n?/g, '\n')
+    .trim();
   if (!source) return [];
-  let rows = source.split('\n').map((line) => line.trim()).filter(Boolean);
-  if (rows.length === 1 && (rows[0].match(/;/g) || []).length >= 2) rows = rows[0].split(';').map((r) => r.trim()).filter(Boolean); // "row separator: ;"
-  const share = (re) => rows.filter((row) => re.test(row)).length / rows.length;
-  const sep = share(/\t/) >= 0.6 ? '\t' : share(/ [-–—] /) >= 0.6 ? / [-–—] / : share(/,/) >= 0.8 ? ',' : share(/;/) >= 0.8 ? ';' : share(/:/) >= 0.8 ? ':' : null;
+  let rows = source
+    .split('\n')
+    .map(line => line.trim())
+    .filter(Boolean);
+  if (rows.length === 1 && (rows[0].match(/;/g) || []).length >= 2)
+    rows = rows[0]
+      .split(';')
+      .map(r => r.trim())
+      .filter(Boolean); // "row separator: ;"
+  const share = re => rows.filter(row => re.test(row)).length / rows.length;
+  const sep =
+    share(/\t/) >= 0.6
+      ? '\t'
+      : share(/ [-–—] /) >= 0.6
+        ? / [-–—] /
+        : share(/,/) >= 0.8
+          ? ','
+          : share(/;/) >= 0.8
+            ? ';'
+            : share(/:/) >= 0.8
+              ? ':'
+              : null;
   if (!sep) return [];
   const cards = [];
   for (const row of rows) {
@@ -22,23 +42,46 @@ function parseQuizlet(text) {
     if (at <= 0) continue;
     const width = typeof sep === 'string' ? sep.length : row.match(sep)[0].length;
     const term = row.slice(0, at).trim().slice(0, 200);
-    const definition = row.slice(at + width).trim().slice(0, 300);
+    const definition = row
+      .slice(at + width)
+      .trim()
+      .slice(0, 300);
     if (term && definition) cards.push({ term, definition });
   }
   return cards.slice(0, 200);
 }
 
-const mdLine = (text) => String(text).replace(/\s+/g, ' ').replace(/^([#>=\-*]|\d+\.)\s*/, '').trim();
+const mdLine = text =>
+  String(text)
+    .replace(/\s+/g, ' ')
+    .replace(/^([#>=\-*]|\d+\.)\s*/, '')
+    .trim();
 function quizletToMarkdown(cards, mode, title) {
-  const head = (type) => `---\n${type ? `type: ${type}\n` : ''}title: ${mdLine(title) || 'Imported set'}\n${type ? '' : 'seconds_per_question: 30\nshuffle_questions: true\nshuffle_options: true\n'}---\n`;
-  if (mode === 'flashcards') return head('flashcards') + cards.map((c) => `\n## ${mdLine(c.term)}\n${mdLine(c.definition)}\n`).join('');
-  if (mode === 'typed') return head('') + cards.map((c) => `\n## ${mdLine(c.definition)}\n= ${mdLine(c.term).replace(/\|/g, '/')}\n`).join('');
+  const head = type =>
+    `---\n${type ? `type: ${type}\n` : ''}title: ${mdLine(title) || 'Imported set'}\n${type ? '' : 'seconds_per_question: 30\nshuffle_questions: true\nshuffle_options: true\n'}---\n`;
+  if (mode === 'flashcards')
+    return head('flashcards') + cards.map(c => `\n## ${mdLine(c.term)}\n${mdLine(c.definition)}\n`).join('');
+  if (mode === 'typed')
+    return (
+      head('') + cards.map(c => `\n## ${mdLine(c.definition)}\n= ${mdLine(c.term).replace(/\|/g, '/')}\n`).join('')
+    );
   // Multiple choice: the term is the question, its definition plus up to 3 others are the options (all different).
-  return head('') + cards.map((c, i) => {
-    const others = [...new Set(cards.filter((o, j) => j !== i && o.definition.toLowerCase() !== c.definition.toLowerCase()).map((o) => o.definition))];
-    const picks = shuffleCopy(others).slice(0, 3);
-    return `\n## ${mdLine(c.term)}\n${[c.definition, ...picks].map((d, k) => `- [${k === 0 ? 'x' : ' '}] ${mdLine(d)}`).join('\n')}\n`;
-  }).join('');
+  return (
+    head('') +
+    cards
+      .map((c, i) => {
+        const others = [
+          ...new Set(
+            cards
+              .filter((o, j) => j !== i && o.definition.toLowerCase() !== c.definition.toLowerCase())
+              .map(o => o.definition)
+          ),
+        ];
+        const picks = shuffleCopy(others).slice(0, 3);
+        return `\n## ${mdLine(c.term)}\n${[c.definition, ...picks].map((d, k) => `- [${k === 0 ? 'x' : ' '}] ${mdLine(d)}`).join('\n')}\n`;
+      })
+      .join('')
+  );
 }
 
 /* ---------- Google Forms (copied page text) ---------- */
@@ -46,18 +89,34 @@ const FORM_JUNK = [
   /^\*?\s*(indicates required question|required|обязательный вопрос|міндетті сұрақ)\.?$/i,
   /^(submit|clear form|next|back|send|отправить|очистить форму|далее|назад|жіберу|форманы тазалау|келесі|артқа)$/i,
   /^(your answer|other:?|мой ответ|другое:?|менің жауабым|басқа:?|choose|выбрать|таңдау)$/i,
-  /^never submit passwords/i, /^this (content|form) (is neither|was created)/i, /^(report abuse|terms of service|privacy policy|google forms|google формы|google пішіндері)\b/i,
-  /^(sign in to google|switch account|not shared|войдите в аккаунт|сменить аккаунт|не открыт для доступа)/i, /^page \d+ of \d+$/i, /^страница \d+ из \d+$/i,
-  /^никогда не отправляйте пароли/i, /^содержание не является/i, /^(email|адрес электронной почты|электрондық пошта)\s*\*?$/i, /^(record|записать|жазу) .* (email|адрес)/i,
+  /^never submit passwords/i,
+  /^this (content|form) (is neither|was created)/i,
+  /^(report abuse|terms of service|privacy policy|google forms|google формы|google пішіндері)\b/i,
+  /^(sign in to google|switch account|not shared|войдите в аккаунт|сменить аккаунт|не открыт для доступа)/i,
+  /^page \d+ of \d+$/i,
+  /^страница \d+ из \d+$/i,
+  /^никогда не отправляйте пароли/i,
+  /^содержание не является/i,
+  /^(email|адрес электронной почты|электрондық пошта)\s*\*?$/i,
+  /^(record|записать|жазу) .* (email|адрес)/i,
 ];
 const FORM_POINTS = /^\d+\s*(points?|баллов|балла|балл|ұпай)$/i;
 function parseGoogleFormText(text) {
-  const lines = String(text || '').replace(/\r\n?/g, '\n').split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const lines = String(text || '')
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map(l => l.replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
   // A line followed by the "Your answer" box is a short-answer question, whatever it ends with.
-  const asks = new Set(lines.map((line, i) => (/^(your answer|мой ответ|менің жауабым)$/i.test(lines[i + 1] || '') ? line : null)).filter(Boolean));
-  const keep = lines.filter((line) => !FORM_JUNK.some((re) => re.test(line)));
+  const asks = new Set(
+    lines
+      .map((line, i) => (/^(your answer|мой ответ|менің жауабым)$/i.test(lines[i + 1] || '') ? line : null))
+      .filter(Boolean)
+  );
+  const keep = lines.filter(line => !FORM_JUNK.some(re => re.test(line)));
   // A question is a line followed by a points line, or a line ending in "*" (required) or "?".
-  const isQuestionAt = (i) => FORM_POINTS.test(keep[i + 1] || '') || /\s\*$/.test(keep[i]) || /\?\s*\*?$/.test(keep[i]) || asks.has(keep[i]);
+  const isQuestionAt = i =>
+    FORM_POINTS.test(keep[i + 1] || '') || /\s\*$/.test(keep[i]) || /\?\s*\*?$/.test(keep[i]) || asks.has(keep[i]);
   let first = keep.findIndex((_, i) => !FORM_POINTS.test(keep[i]) && isQuestionAt(i));
   if (first < 0) return { title: keep[0] || '', questions: [] };
   const title = first > 0 ? keep[0] : '';
@@ -66,11 +125,20 @@ function parseGoogleFormText(text) {
   for (let i = first; i < keep.length; i += 1) {
     const line = keep[i];
     if (FORM_POINTS.test(line)) continue;
-    if (isQuestionAt(i) || !current) { current = { prompt: line.replace(/\s\*$/, '').slice(0, 300), options: [] }; questions.push(current); continue; }
+    if (isQuestionAt(i) || !current) {
+      current = { prompt: line.replace(/\s\*$/, '').slice(0, 300), options: [] };
+      questions.push(current);
+      continue;
+    }
     if (current.options.length < 12 && line.length <= 200) current.options.push(line);
   }
   // Questions with one or no option lines were short-answer questions ("Your answer" was removed above).
-  return { title, questions: questions.slice(0, 200).map((q) => ({ ...q, options: [...new Set(q.options)], typed: q.options.length < 2 })) };
+  return {
+    title,
+    questions: questions
+      .slice(0, 200)
+      .map(q => ({ ...q, options: [...new Set(q.options)], typed: q.options.length < 2 })),
+  };
 }
 
 // Apps Script that exports a Google Form WITH its answer key as a spreadsheet in the SkimQuiz Excel layout.
@@ -137,43 +205,74 @@ function openPasteImport() {
   let src = 'quizlet';
   const found = () => {
     const text = $('#pasteText', box).value;
-    if (!text.trim()) { $('#pasteFound', box).textContent = ''; return; }
+    if (!text.trim()) {
+      $('#pasteFound', box).textContent = '';
+      return;
+    }
     if (src === 'quizlet') {
       const cards = parseQuizlet(text);
-      $('#pasteFound', box).textContent = cards.length ? `Found ${cards.length} card${cards.length === 1 ? '' : 's'}.` : 'No cards found. Each line needs a term and a definition separated by a Tab, " - ", a comma or a semicolon.';
+      $('#pasteFound', box).textContent = cards.length
+        ? `Found ${cards.length} card${cards.length === 1 ? '' : 's'}.`
+        : 'No cards found. Each line needs a term and a definition separated by a Tab, " - ", a comma or a semicolon.';
     } else {
       const form = parseGoogleFormText(text);
-      $('#pasteFound', box).textContent = form.questions.length ? `Found ${form.questions.length} question${form.questions.length === 1 ? '' : 's'}.` : 'No questions found. Copy the whole form page (Ctrl+A, Ctrl+C) and paste it again.';
+      $('#pasteFound', box).textContent = form.questions.length
+        ? `Found ${form.questions.length} question${form.questions.length === 1 ? '' : 's'}.`
+        : 'No questions found. Copy the whole form page (Ctrl+A, Ctrl+C) and paste it again.';
     }
   };
-  const setSrc = (next) => {
+  const setSrc = next => {
     src = next;
-    $$('[data-src]', box).forEach((tab) => tab.setAttribute('aria-selected', String(tab.dataset.src === src)));
-    $$('[data-pane]', box).forEach((pane) => { pane.hidden = pane.dataset.pane !== src; });
+    $$('[data-src]', box).forEach(tab => tab.setAttribute('aria-selected', String(tab.dataset.src === src)));
+    $$('[data-pane]', box).forEach(pane => {
+      pane.hidden = pane.dataset.pane !== src;
+    });
     found();
   };
-  box.addEventListener('click', async (event) => {
-    if (event.target === box || event.target.closest('[data-paste-cancel]')) { box.remove(); return; }
+  box.addEventListener('click', async event => {
+    if (event.target === box || event.target.closest('[data-paste-cancel]')) {
+      box.remove();
+      return;
+    }
     const tab = event.target.closest('[data-src]');
     if (tab) setSrc(tab.dataset.src);
     if (event.target.closest('[data-copy-script]')) {
-      try { await navigator.clipboard.writeText(FORMS_SCRIPT); toast('Script copied.', 'success'); } catch { $('.paste-script-text', box).select(); }
+      try {
+        await navigator.clipboard.writeText(FORMS_SCRIPT);
+        toast('Script copied.', 'success');
+      } catch {
+        $('.paste-script-text', box).select();
+      }
     }
   });
-  box.addEventListener('keydown', (event) => { if (event.key === 'Escape') box.remove(); });
+  box.addEventListener('keydown', event => {
+    if (event.key === 'Escape') box.remove();
+  });
   $('#pasteText', box).addEventListener('input', () => {
     const text = $('#pasteText', box).value;
     // Pasted text that looks like a Google Form switches to the Forms tab by itself.
-    if (src === 'quizlet' && !parseQuizlet(text).length && parseGoogleFormText(text).questions.length >= 2) setSrc('forms'); else found();
+    if (src === 'quizlet' && !parseQuizlet(text).length && parseGoogleFormText(text).questions.length >= 2)
+      setSrc('forms');
+    else found();
   });
-  $('form', box).addEventListener('submit', (event) => {
+  $('form', box).addEventListener('submit', event => {
     event.preventDefault();
     const text = $('#pasteText', box).value;
     if (src === 'quizlet') {
       const cards = parseQuizlet(text);
-      if (!cards.length) { toast('No cards found in the pasted text.', 'error'); return; }
-      if ($('#pasteMode', box).value === 'choice' && cards.length < 2) { toast('A choice quiz needs at least 2 cards.', 'error'); return; }
-      const md = quizletToMarkdown(cards, $('#pasteMode', box).value, $('#pasteTitle', box).value || 'Imported from Quizlet');
+      if (!cards.length) {
+        toast('No cards found in the pasted text.', 'error');
+        return;
+      }
+      if ($('#pasteMode', box).value === 'choice' && cards.length < 2) {
+        toast('A choice quiz needs at least 2 cards.', 'error');
+        return;
+      }
+      const md = quizletToMarkdown(
+        cards,
+        $('#pasteMode', box).value,
+        $('#pasteTitle', box).value || 'Imported from Quizlet'
+      );
       box.remove();
       state.editingId = null;
       state.editorReturn = null;
@@ -184,18 +283,32 @@ function openPasteImport() {
       return;
     }
     const form = parseGoogleFormText(text);
-    if (!form.questions.length) { toast('No questions found in the pasted text.', 'error'); return; }
+    if (!form.questions.length) {
+      toast('No questions found in the pasted text.', 'error');
+      return;
+    }
     box.remove();
     state.editingId = null;
     state.editorReturn = null;
     setView('make');
     loadEditor('', 'google-form-import.md', true);
-    state.builder = { ...blankModel(), title: form.title.slice(0, 100), questions: form.questions.map((q) => (q.typed ? { ...newQuestion(), kind: 'open', body: '', prompt: q.prompt } : { ...newQuestion(), prompt: q.prompt, options: q.options, correct: [] })) };
+    state.builder = {
+      ...blankModel(),
+      title: form.title.slice(0, 100),
+      questions: form.questions.map(q =>
+        q.typed
+          ? { ...newQuestion(), kind: 'open', body: '', prompt: q.prompt }
+          : { ...newQuestion(), prompt: q.prompt, options: q.options, correct: [] }
+      ),
+    };
     state.bqCur = 0;
     renderBuilder();
     state.dirty = true;
-    const noAnswer = form.questions.filter((q) => !q.typed).length;
-    toast(`Imported ${form.questions.length} question${form.questions.length === 1 ? '' : 's'}.${noAnswer ? ' Tick the right answer of each one, then press Save.' : ''}`, 'success');
+    const noAnswer = form.questions.filter(q => !q.typed).length;
+    toast(
+      `Imported ${form.questions.length} question${form.questions.length === 1 ? '' : 's'}.${noAnswer ? ' Tick the right answer of each one, then press Save.' : ''}`,
+      'success'
+    );
   });
   $('#pasteText', box).focus();
 }

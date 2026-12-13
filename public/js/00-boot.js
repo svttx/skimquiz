@@ -27,7 +27,9 @@ try {
     r.lang = lg;
     if (ld.dict && ld.dict.dir === 'rtl') r.dir = 'rtl';
     r.setAttribute('data-i18n-wait', '');
-    setTimeout(function () { r.removeAttribute('data-i18n-wait'); }, 1500);
+    setTimeout(function () {
+      r.removeAttribute('data-i18n-wait');
+    }, 1500);
   }
 } catch (e) {}
 
@@ -44,35 +46,64 @@ try {
       };
     }
     // Chrome 51-68 / iOS 10-11 gaps used by the app (the ES2015 build in scripts/build-compat.mjs converts syntax, not built-ins).
-    if (!Object.entries) Object.entries = function (o) { return Object.keys(o).map(function (k) { return [k, o[k]]; }); };
-    if (!Object.values) Object.values = function (o) { return Object.keys(o).map(function (k) { return o[k]; }); };
+    if (!Object.entries)
+      Object.entries = function (o) {
+        return Object.keys(o).map(function (k) {
+          return [k, o[k]];
+        });
+      };
+    if (!Object.values)
+      Object.values = function (o) {
+        return Object.keys(o).map(function (k) {
+          return o[k];
+        });
+      };
     if (!String.prototype.padStart) {
       String.prototype.padStart = function (len, fill) {
-        var s = String(this); fill = fill === undefined ? ' ' : String(fill);
+        var s = String(this);
+        fill = fill === undefined ? ' ' : String(fill);
         if (s.length >= len || !fill) return s;
-        var pad = ''; while (pad.length < len - s.length) pad += fill;
+        var pad = '';
+        while (pad.length < len - s.length) pad += fill;
         return pad.slice(0, len - s.length) + s;
       };
     }
     if (!String.prototype.padEnd) {
       String.prototype.padEnd = function (len, fill) {
-        var s = String(this); fill = fill === undefined ? ' ' : String(fill);
+        var s = String(this);
+        fill = fill === undefined ? ' ' : String(fill);
         if (s.length >= len || !fill) return s;
-        var pad = ''; while (pad.length < len - s.length) pad += fill;
+        var pad = '';
+        while (pad.length < len - s.length) pad += fill;
         return s + pad.slice(0, len - s.length);
       };
     }
     if (typeof Promise !== 'undefined' && !Promise.prototype.finally) {
       Promise.prototype.finally = function (fn) {
-        return this.then(function (v) { return Promise.resolve(fn()).then(function () { return v; }); },
-          function (e) { return Promise.resolve(fn()).then(function () { throw e; }); });
+        return this.then(
+          function (v) {
+            return Promise.resolve(fn()).then(function () {
+              return v;
+            });
+          },
+          function (e) {
+            return Promise.resolve(fn()).then(function () {
+              throw e;
+            });
+          }
+        );
       };
     }
     if (!Array.prototype.flat) {
       Array.prototype.flat = function (depth) {
         depth = depth === undefined ? 1 : Number(depth);
         var out = [];
-        (function add(list, d) { for (var i = 0; i < list.length; i += 1) { if (Array.isArray(list[i]) && d > 0) add(list[i], d - 1); else out.push(list[i]); } })(this, depth);
+        (function add(list, d) {
+          for (var i = 0; i < list.length; i += 1) {
+            if (Array.isArray(list[i]) && d > 0) add(list[i], d - 1);
+            else out.push(list[i]);
+          }
+        })(this, depth);
         return out;
       };
     }

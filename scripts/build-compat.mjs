@@ -19,9 +19,16 @@ fs.cpSync(srcDir, outDir, { recursive: true });
 
 const jsDir = path.join(outDir, 'js');
 // Every script the browser runs: js/*.js plus the service worker and the QR encoder at the top level.
-const jsFiles = [...fs.readdirSync(jsDir).filter((f) => f.endsWith('.js')).map((f) => path.join(jsDir, f)), path.join(outDir, 'sw.js'), path.join(outDir, 'qr.js')].filter((f) => fs.existsSync(f));
+const jsFiles = [
+  ...fs
+    .readdirSync(jsDir)
+    .filter(f => f.endsWith('.js'))
+    .map(f => path.join(jsDir, f)),
+  path.join(outDir, 'sw.js'),
+  path.join(outDir, 'qr.js'),
+].filter(f => fs.existsSync(f));
 
-const runNpx = (args) => {
+const runNpx = args => {
   if (process.platform === 'win32') {
     execFileSync(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', 'npx', ...args], { cwd: root, stdio: 'inherit' });
   } else {
@@ -35,7 +42,19 @@ console.log(`Transpiling ${jsFiles.length} scripts to ES2015 in dist-compat/js .
 // so renamed helpers (v, g, k...) would overwrite each other between files. Built-ins such as Object.entries are polyfilled in js/00-boot.js.
 const byDir = new Map();
 for (const file of jsFiles) byDir.set(path.dirname(file), [...(byDir.get(path.dirname(file)) || []), file]);
-for (const [dir, files] of byDir) runNpx(['--yes', 'esbuild', ...files, '--target=es2015', '--minify-whitespace', '--minify-syntax', '--legal-comments=none', '--log-level=warning', '--outdir=' + dir, '--allow-overwrite']);
+for (const [dir, files] of byDir)
+  runNpx([
+    '--yes',
+    'esbuild',
+    ...files,
+    '--target=es2015',
+    '--minify-whitespace',
+    '--minify-syntax',
+    '--legal-comments=none',
+    '--log-level=warning',
+    '--outdir=' + dir,
+    '--allow-overwrite',
+  ]);
 
 // js/00-loader.js asks old browsers for /js-es5/: here every copy is already ES2015, so it is the same files.
 fs.cpSync(jsDir, path.join(outDir, 'js-es5'), { recursive: true });

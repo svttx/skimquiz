@@ -1,11 +1,26 @@
-import fs from 'node:fs'; import vm from 'node:vm';
+import fs from 'node:fs';
+import vm from 'node:vm';
 const dir = new URL('../public/js/', import.meta.url).pathname;
-const ctx = { console, localStorage: { getItem: () => null }, $: () => null, $$: () => [], escapeHTML: (s) => String(s), document: {}, window: {} };
+const ctx = {
+  console,
+  localStorage: { getItem: () => null },
+  $: () => null,
+  $$: () => [],
+  escapeHTML: s => String(s),
+  document: {},
+  window: {},
+};
 vm.createContext(ctx);
-vm.runInContext('const choiceList = (choice) => (Array.isArray(choice) ? choice : Number.isInteger(choice) ? [choice] : []);', ctx);
-for (const f of ['02-parser.js', '02d-kinds.js', '02c-game.js']) vm.runInContext(fs.readFileSync(dir + f, 'utf8'), ctx, { filename: f });
-const t = (name, got, want) => console.log(JSON.stringify(got) === JSON.stringify(want) ? 'PASS' : 'FAIL', name, JSON.stringify(got));
-vm.runInContext(`
+vm.runInContext(
+  'const choiceList = (choice) => (Array.isArray(choice) ? choice : Number.isInteger(choice) ? [choice] : []);',
+  ctx
+);
+for (const f of ['02-parser.js', '02d-kinds.js', '02c-game.js'])
+  vm.runInContext(fs.readFileSync(dir + f, 'utf8'), ctx, { filename: f });
+const t = (name, got, want) =>
+  console.log(JSON.stringify(got) === JSON.stringify(want) ? 'PASS' : 'FAIL', name, JSON.stringify(got));
+vm.runInContext(
+  `
   var def = parseGame({});
   var neg = parseGame({ points_correct: 4, points_speed: 0, points_wrong: 1, points_blank: '0' });
   var part = parseGame({ points_correct: 10, points_speed: 0, partial_credit: true });
@@ -24,7 +39,9 @@ vm.runInContext(`
   R.lines = gameLines(neg);
   R.rule = pointsRuleText(neg);
   R.plainKeepsPts = plainGame(neg).pts.wrong;
-`, ctx);
+`,
+  ctx
+);
 const R = ctx.R;
 t('default 500 + half speed', R.default, 750);
 t('default with no timer', R.defaultNoTimer, 500);
