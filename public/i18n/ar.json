@@ -1,5 +1,5 @@
 {
-  "v": 22,
+  "v": 23,
   "lang": "ar",
   "dir": "rtl",
   "t": {
@@ -931,10 +931,7 @@
     "Could not reach the server. Opening homework needs an internet connection.": "تعذّر الوصول إلى الخادم. فتح الواجب يحتاج إلى اتصال بالإنترنت.",
     "This homework could not be loaded. Try again in a minute.": "تعذّر تحميل الواجب. حاول مرة أخرى بعد دقيقة.",
     "Quizzes & Live Games": "الاختبارات والألعاب المباشرة",
-    "Exams & Uni Study": "الامتحانات والدراسة الجامعية",
     "Classroom & Files": "الفصل والملفات",
-    "Uni Ticket Defense": "الدفاع عن بطاقات الامتحان",
-    "Write-your-answer uni exam mode: offline smart key-point grader, step-order check, Cloze & FSRS.": "وضع الإجابة الكتابية للامتحان الجامعي: مصحح ذكي دون إنترنت للنقاط الأساسية وترتيب الخطوات والملء التلقائي وFSRS.",
     "Exam question selection": "اختيار أسئلة الامتحان",
     "Precise (by answer count)": "دقيق (حسب عدد الإجابات)",
     "Random from pool": "عشوائي من بنك الأسئلة",
@@ -973,7 +970,6 @@
     "Lock completed stages (no going back)": "قفل المراحل المكتملة (دون رجوع)",
     "Add a Topic tag to questions in the builder (or > Topic: Name in .md) to use topic quotas.": "أضف وسم موضوع للأسئلة (أو > Topic: الاسم في ملف .md) لاستخدام حصص المواضيع.",
     "Topic / tag (optional, e.g. Cardio)": "الموضوع / الوسم (اختياري)",
-    "Uni Ticket Defense (Write & Check)": "الدفاع عن البطاقات (اكتب وتحقق)",
     "Fill-in-the-Blanks (Auto Cloze)": "املأ الفراغات (تلقائي)",
     "Oral Exam Draw (3 min prep)": "سحب بطاقة عشوائية (3 دقائق تحضير)",
     "10-ticket flip sprint": "سباق 10 بطاقات",
@@ -989,7 +985,6 @@
     "Check blanks": "تحقق من الفراغات",
     "Blank (review soon)": "لم أتذكر (مراجعة قريباً)",
     "Shaky": "غير متأكد",
-    "Uni Ticket Defense complete!": "اكتمل الدفاع عن البطاقات!",
     "Type everything you remember (typos & casual wording are fine)...": "اكتب كل ما تتذكره (الأخطاء الإملائية والصياغة العادية مقبولة)...",
     "Next stage": "المرحلة التالية",
     "Out of lives": "نفدت المحاولات",
@@ -1710,7 +1705,13 @@
     "Demo: every question type": "عرض تجريبي: كل أنواع الأسئلة",
     "15 questions, one of each kind, with a picture and a sound. Play it or open it to see how each is made.": "15 سؤالًا، واحد من كل نوع، مع صورة وصوت. العبه أو افتحه لترى كيف صُنع كل سؤال.",
     "The demo has one question of each type. Save it to play it, host it live or give it as homework.": "يحتوي العرض التجريبي على سؤال من كل نوع. احفظه لتلعبه أو تستضيفه مباشرة أو تعطيه كواجب.",
-    "The demo needs the internet once. Here is a short example instead.": "يحتاج العرض التجريبي إلى الإنترنت مرة واحدة. إليك مثالًا قصيرًا بدلًا منه."
+    "The demo needs the internet once. Here is a short example instead.": "يحتاج العرض التجريبي إلى الإنترنت مرة واحدة. إليك مثالًا قصيرًا بدلًا منه.",
+    "Exam Ticket Practice": "التدرّب على أسئلة الامتحان",
+    "Exam Ticket Practice (Write & Check)": "التدرّب على الأسئلة (اكتب وتحقق)",
+    "Exam ticket practice complete!": "اكتمل التدرّب على أسئلة الامتحان!",
+    "Write-your-answer exam mode: offline smart key-point grader, step-order check, Cloze & FSRS.": "وضع الإجابة الكتابية للامتحان: مصحح ذكي دون إنترنت للنقاط الأساسية وترتيب الخطوات والملء التلقائي وFSRS.",
+    "EXAM TICKET PRACTICE": "التدرّب على أسئلة الامتحان",
+    "EXAM TICKET · CLOZE": "سؤال · ملء الفراغات"
   },
   "p": {
     "+{0} for each correct answer in a row after the first. Tops out at +{1} ({2} in a row). A wrong answer resets it.": "+{0} لكل إجابة صحيحة متتالية بعد الأولى. الحد الأقصى +{1} ({2} متتالية). الإجابة الخاطئة تعيدها إلى الصفر.",
@@ -1868,7 +1869,6 @@
     "Best: {0} points · {1} run saved on this device": "الأفضل: {0} نقطة · محاولة {1} محفوظة على هذا الجهاز",
     "Mastery Drill ({0} at a time)": "تدريب إتقان ({0} في كل مرة)",
     "MASTERY DRILL · {0} AT A TIME": "تدريب إتقان · {0} في كل مرة",
-    "Uni ticket memorizer: {0}-card sprints, hints & smart re-queue.": "حافظ بطاقات الامتحان: جولات من {0} بطاقات، تلميحات وإعادة ترتيب ذكية.",
     "Total: {0} questions ({1} × 1-answer, {2} × 2-answer, {3} × 3-answer). Pool has {4} / {5} / {6} — add more to reach the full mix.": "المجموع: {0} أسئلة ({1} × إجابة واحدة، {2} × إجابتان، {3} × 3 إجابات). في البنك {4} / {5} / {6} — أضف المزيد لإكمال المزيج.",
     "Total: {0} questions ({1} × 1-answer, {2} × 2-answer, {3} × 3-answer). Pool has {4} / {5} / {6}.": "المجموع: {0} أسئلة ({1} × إجابة واحدة، {2} × إجابتان، {3} × 3 إجابات). في البنك {4} / {5} / {6}.",
     "Set at least one count above 0, or every play will use all {0} questions.": "اجعل عددًا واحدًا على الأقل أكبر من 0، وإلا ستستخدم كل جولة جميع الأسئلة الـ {0}.",
@@ -2025,6 +2025,7 @@
     "Practised {0} times · best {1}": "تدربت {0} مرات · الأفضل {1}",
     "Practised {0} time · best {1}": "تدربت {0} مرة · الأفضل {1}",
     "Homework to do: {0}": "واجبات للإنجاز: {0}",
-    "Next due {s}:": "الموعد التالي {s}:"
+    "Next due {s}:": "الموعد التالي {s}:",
+    "Exam ticket memorizer: {0}-card sprints, hints & smart re-queue.": "حفظ أسئلة الامتحان: جولات من {0} بطاقات وتلميحات وإعادة ترتيب ذكية."
   }
 }

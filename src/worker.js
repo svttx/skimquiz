@@ -318,7 +318,7 @@ function secHeaders(host) {
     'x-frame-options': 'DENY',
     'referrer-policy': 'no-referrer',
     'permissions-policy': 'camera=(), microphone=(self), geolocation=()', // the microphone only for recording a sound in the quiz maker
-    'content-security-policy': `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' https://fonts.gstatic.com; connect-src 'self'${self}; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'`,
+    'content-security-policy': `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; connect-src 'self'${self}; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'`,
   };
 }
 const withSec = (response, host) => {
@@ -853,9 +853,22 @@ export class ShareBox extends DurableObject {
 }
 
 // WebRTC servers for picture downloads and direct links. Set TURN_URLS (comma separated), TURN_USERNAME and TURN_CREDENTIAL to add
-// a TURN relay for school networks that block direct connections; without them only the public STUN server is used.
+// a TURN relay for school networks that block direct connections; without them only STUN is used (STUN_URLS, see below).
+const DEFAULT_STUN = 'stun:stun.cloudflare.com:3478';
+
 function iceServers(env) {
-  const list = [{ urls: 'stun:stun.l.google.com:19302' }];
+  // STUN_URLS: comma-separated stun: addresses, or "none". Default: Cloudflare's public STUN server (the hosted site already
+  // runs on Cloudflare, so no other company is involved). On one Wi-Fi network phones connect without STUN at all.
+  const stunSetting = String(env.STUN_URLS ?? '').trim();
+  const stun =
+    stunSetting.toLowerCase() === 'none'
+      ? []
+      : (stunSetting || DEFAULT_STUN)
+          .split(',')
+          .map(item => item.trim())
+          .filter(item => /^stuns?:[^\s]+$/.test(item))
+          .slice(0, 4);
+  const list = stun.length ? [{ urls: stun }] : [];
   const urls = String(env.TURN_URLS || '')
     .split(',')
     .map(item => item.trim())

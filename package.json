@@ -13,6 +13,7 @@
     "start": "node lan-hub.mjs",
     "dev": "wrangler dev",
     "lan": "node lan-hub.mjs",
+    "lan:https": "node lan-hub.mjs --https",
     "build": "node scripts/build.mjs",
     "deploy": "node scripts/build.mjs && node scripts/check-compat.mjs && wrangler deploy --assets=dist",
     "build:compat": "node scripts/build-compat.mjs",

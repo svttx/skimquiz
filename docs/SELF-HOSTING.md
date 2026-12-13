@@ -46,10 +46,13 @@ Caddy gets and renews the HTTPS certificate on its own. Open `https://your-domai
 |---|---|
 | `DATA_KEY` | Encrypts saved results, homework settings, answer keys and class-list code checks on disk (AES-256-GCM). It also keys the student-code checks, so a stolen copy of the data cannot be used to guess codes. **Use a long random value (`openssl rand -base64 32`), never a password, and keep a copy somewhere safe**: without it the saved data cannot be read and class-list homework codes cannot be checked. |
 | `DATA_DIR` | Where shared quizzes and saved results are kept (default: next to `lan-hub.mjs`; `/data` in Docker). |
+| `--https` or `HTTPS=1` | Serve over https with a self-signed certificate the hub makes itself (kept in `DATA_DIR/hub-https/`, made again when the computer's addresses change). Plain `http://` on the same port is redirected. |
+| `HTTPS_CERT`, `HTTPS_KEY` | Paths to your own certificate and key (PEM). Setting both turns https on. |
 | `TRUST_PROXY=1` | Behind Caddy or nginx: rate limits use the visitor's address instead of the proxy's. Only set it when a proxy is in front. |
 | `HOST` / `PORT` | Listen address and port (default `0.0.0.0:8787`; `8080` in Docker). |
 | `ADMIN_TOKEN` | Lets you list and remove reported gallery quizzes (`GET /api/admin/reported`, header `x-admin-token`). |
 | `TURN_URLS`, `TURN_USERNAME`, `TURN_CREDENTIAL` | A TURN relay for picture downloads on networks that block direct connections (for example your own coturn). |
+| `STUN_URLS` | STUN servers that help two phones find a direct route for big picture downloads. Default `stun:stun.cloudflare.com:3478`; your own (`stun:stun.example.org:3478`, comma separated) or `none`. On one Wi-Fi network none is needed. |
 | `SHARE_TOTAL_MB` | Total space for shared quizzes (default 2048). |
 
 ### Backups and updates

@@ -1,11 +1,12 @@
 import asyncio, sys
 from playwright.async_api import async_playwright
+BASE = (sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8899').rstrip('/')
 MD = open('tests/fixtures/allkinds.md').read()
 async def main():
     async with async_playwright() as pw:
         b = await pw.chromium.launch(args=['--no-sandbox']); ctx = await b.new_context(bypass_csp=True, viewport={'width': 420, 'height': 900}); p = await ctx.new_page()
         errs = []; p.on('pageerror', lambda e: errs.append(str(e)))
-        await p.goto('http://127.0.0.1:8899'); await p.wait_for_function('typeof setView === "function" && state.db')
+        await p.goto(BASE); await p.wait_for_function('typeof setView === "function" && state.db')
         await p.evaluate("async (md) => { await ensurePlay(); startLocalQuiz({ raw: md }); }", MD)
         for i in range(9):
             q = await p.evaluate("(() => { const r = state.localRun; const q = r.questions[r.index]; return { kind: q.kind || 'choice', key: q.key || null, n: (q.options || []).length, lefts: (q.lefts || []).length, groups: q.groups || null, correct: q.correctIndexes }; })()")

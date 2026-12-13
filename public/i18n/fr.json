@@ -1,5 +1,5 @@
 {
-  "v": 22,
+  "v": 23,
   "lang": "fr",
   "dir": "ltr",
   "t": {
@@ -931,10 +931,7 @@
     "Could not reach the server. Opening homework needs an internet connection.": "Impossible de joindre le serveur. Ouvrir le devoir nécessite une connexion internet.",
     "This homework could not be loaded. Try again in a minute.": "Impossible de charger le devoir. Réessayez dans une minute.",
     "Quizzes & Live Games": "Quiz et jeux en direct",
-    "Exams & Uni Study": "Examens et études universitaires",
     "Classroom & Files": "Classe et fichiers",
-    "Uni Ticket Defense": "Défense de sujets d’examen",
-    "Write-your-answer uni exam mode: offline smart key-point grader, step-order check, Cloze & FSRS.": "Mode examen écrit : correcteur hors ligne par points clés, ordre des étapes, texte à trous et FSRS.",
     "Exam question selection": "Sélection des questions d’examen",
     "Precise (by answer count)": "Précis (par nombre de réponses)",
     "Random from pool": "Aléatoire dans la banque",
@@ -973,7 +970,6 @@
     "Lock completed stages (no going back)": "Verrouiller les étapes terminées (sans retour)",
     "Add a Topic tag to questions in the builder (or > Topic: Name in .md) to use topic quotas.": "Ajoutez un thème aux questions (ou > Topic: Nom dans le .md) pour utiliser les quotas par thème.",
     "Topic / tag (optional, e.g. Cardio)": "Thème / tag (optionnel, ex. Cardio)",
-    "Uni Ticket Defense (Write & Check)": "Défense de sujets (Écrire et vérifier)",
     "Fill-in-the-Blanks (Auto Cloze)": "Texte à trous (Cloze auto)",
     "Oral Exam Draw (3 min prep)": "Tirer un sujet (3 min de prép.)",
     "10-ticket flip sprint": "Sprint de 10 sujets",
@@ -989,7 +985,6 @@
     "Check blanks": "Vérifier les trous",
     "Blank (review soon)": "Trou noir (revoir vite)",
     "Shaky": "Hésitant",
-    "Uni Ticket Defense complete!": "Défense de sujets terminée !",
     "Type everything you remember (typos & casual wording are fine)...": "Écrivez tout ce dont vous vous souvenez (fautes et reformulations acceptées)...",
     "Next stage": "Étape suivante",
     "Out of lives": "Plus de vies",
@@ -1710,7 +1705,13 @@
     "Demo: every question type": "Démo : tous les types de questions",
     "15 questions, one of each kind, with a picture and a sound. Play it or open it to see how each is made.": "15 questions, une de chaque type, avec une image et un son. Jouez-la ou ouvrez-la pour voir comment chacune est faite.",
     "The demo has one question of each type. Save it to play it, host it live or give it as homework.": "La démo contient une question de chaque type. Enregistrez-la pour y jouer, l'animer en direct ou la donner en devoir.",
-    "The demo needs the internet once. Here is a short example instead.": "La démo a besoin d'internet une fois. Voici un court exemple à la place."
+    "The demo needs the internet once. Here is a short example instead.": "La démo a besoin d'internet une fois. Voici un court exemple à la place.",
+    "Exam Ticket Practice": "Entraînement aux sujets d'examen",
+    "Exam Ticket Practice (Write & Check)": "Entraînement aux sujets (Écrire et vérifier)",
+    "Exam ticket practice complete!": "Entraînement aux sujets terminé !",
+    "Write-your-answer exam mode: offline smart key-point grader, step-order check, Cloze & FSRS.": "Mode examen écrit : correcteur hors ligne par points clés, ordre des étapes, texte à trous et FSRS.",
+    "EXAM TICKET PRACTICE": "ENTRAÎNEMENT AUX SUJETS",
+    "EXAM TICKET · CLOZE": "SUJET · TEXTE À TROUS"
   },
   "p": {
     "+{0} for each correct answer in a row after the first. Tops out at +{1} ({2} in a row). A wrong answer resets it.": "+{0} pour chaque bonne réponse d'affilée après la première. Plafonne à +{1} ({2} d'affilée). Une mauvaise réponse la remet à zéro.",
@@ -1868,7 +1869,6 @@
     "Best: {0} points · {1} run saved on this device": "Meilleur : {0} points · {1} essai enregistré sur cet appareil",
     "Mastery Drill ({0} at a time)": "Entraînement de maîtrise ({0} à la fois)",
     "MASTERY DRILL · {0} AT A TIME": "ENTRAÎNEMENT DE MAÎTRISE · {0} À LA FOIS",
-    "Uni ticket memorizer: {0}-card sprints, hints & smart re-queue.": "Mémorisation de sujets : sprints de {0} cartes, indices et remise en file intelligente.",
     "Total: {0} questions ({1} × 1-answer, {2} × 2-answer, {3} × 3-answer). Pool has {4} / {5} / {6} — add more to reach the full mix.": "Total : {0} questions ({1} × 1 réponse, {2} × 2 réponses, {3} × 3 réponses). La banque contient {4} / {5} / {6} — ajoutez-en pour obtenir le mélange complet.",
     "Total: {0} questions ({1} × 1-answer, {2} × 2-answer, {3} × 3-answer). Pool has {4} / {5} / {6}.": "Total : {0} questions ({1} × 1 réponse, {2} × 2 réponses, {3} × 3 réponses). La banque contient {4} / {5} / {6}.",
     "Set at least one count above 0, or every play will use all {0} questions.": "Mettez au moins un nombre au-dessus de 0, sinon chaque partie utilisera les {0} questions.",
@@ -2025,6 +2025,7 @@
     "Practised {0} times · best {1}": "Entraîné {0} fois · meilleur {1}",
     "Practised {0} time · best {1}": "Entraîné {0} fois · meilleur {1}",
     "Homework to do: {0}": "Devoirs à faire : {0}",
-    "Next due {s}:": "Prochaine échéance {s} :"
+    "Next due {s}:": "Prochaine échéance {s} :",
+    "Exam ticket memorizer: {0}-card sprints, hints & smart re-queue.": "Mémoriser les sujets d'examen : sprints de {0} cartes, indices et répétition intelligente."
   }
 }

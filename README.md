@@ -126,8 +126,8 @@ About 30 automatic test suites run against both servers, including two penetrati
 codes, replayed and unsigned hand-ins, players sending teacher-only commands, oversized and malformed messages, prototype
 pollution, script injection through every text field, and floods. See [tests/README.md](tests/README.md).
 
-**Honest limits:** the Wi-Fi hub on plain `http` cannot use the browser's encryption, so use it on a classroom network you
-trust (or put it behind https). Device flags make cheating visible, not impossible. [SECURITY.md](SECURITY.md) lists what a
+**Honest limits:** the Wi-Fi hub on plain `http` cannot use the browser's encryption. Start it with `npm run lan:https` (its own
+certificate, nothing to install) and it can. Device flags make cheating visible, not impossible. [SECURITY.md](SECURITY.md) lists what a
 malicious server could still do, and how to report a problem.
 
 ## Screenshots
@@ -192,8 +192,14 @@ npm run lan
 No `git`? Use the green **Code → Download ZIP** button on GitHub, unzip it, open a terminal in that folder and run `npm run lan`.
 Stop it with **Ctrl + C**.
 
-> Plain `http` on Wi-Fi is not encrypted, so use it on a network you trust (your classroom). For anything bigger, use one of the
-> options below, which give you `https`.
+**Encrypted Wi-Fi (recommended):** run `npm run lan:https` instead. The hub makes its own certificate (no internet, nothing to
+install) and prints `https://` addresses. The first time, each phone shows a warning because the certificate is not from a
+public authority: tap **Advanced**, then **Proceed** (or **Show details → visit this website** on iPhone). After that everything
+is encrypted, including live games end to end, and the microphone and the phone remote work. Someone who types `http://` is
+sent to `https://` automatically. Have your own certificate? Set `HTTPS_CERT` and `HTTPS_KEY` to its PEM files.
+
+> Plain `http` on Wi-Fi is not encrypted, and browsers switch off their own encryption on it, so use it only on a network you
+> trust. The options below give you `https` with a certificate phones trust without a warning.
 
 ## Run it on a server
 
@@ -319,6 +325,18 @@ See [How much server it needs](#how-much-server-it-needs).
 and Google Forms by pasting. A short script in the app exports a Google Form with its right answers.
 
 **Where are my quizzes kept?** In your browser. Make a backup file from **Settings** now and then, or share a quiz to get a link.
+
+**What if this project stops one day?** Your quizzes stay yours. Every quiz is a plain text (Markdown) file you can download
+(**Download .md**) or save as Excel, and **Settings › Backup** saves everything at once: quizzes, pictures, classes and
+homework. **Automatic backup** can keep a copy in a folder on your computer, and **Move to another device** copies it all to a
+new phone or laptop. The app is a set of plain files with no accounts and no paid service behind it, so a school that hosts its
+own copy (Wi-Fi hub, Docker or its own Cloudflare account) keeps working no matter what happens to skimquiz.site or this
+repository.
+
+**Why AGPL with an extra term?** The AGPL keeps SkimQuiz free: anyone who runs a changed version for others must share their
+changes. The extra terms in `NOTICE` are the credit kinds that AGPL section 7 allows: keep the "Source code" link to the
+original visible (so teachers can always find the free version), mark a changed version as changed, and do not use the names
+SkimQuiz or svttx to advertise it. They do not limit using, hosting or changing SkimQuiz, including paid hosting.
 
 ## Contributing
 

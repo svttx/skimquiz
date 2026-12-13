@@ -18,6 +18,7 @@
   //   DATA_KEY         secret; encrypts leaderboards, homework settings, answer keys and class-list code checks at rest (recommended)
   //   ADMIN_TOKEN      secret; lets the server owner list reported gallery quizzes and delete any share (see README)
   //   TURN_URLS, TURN_USERNAME, TURN_CREDENTIAL   a TURN relay for picture downloads on strict school networks
+  //   STUN_URLS        STUN servers for direct phone-to-phone links (default stun:stun.cloudflare.com:3478; "none" for no STUN)
   //   SHARE_TOTAL_MB   total space for shared quizzes (default 4096)
   "vars": { "SHARE_TOTAL_MB": "4096" },
   "durable_objects": {

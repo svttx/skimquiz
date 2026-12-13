@@ -34,6 +34,17 @@ Notable changes to SkimQuiz. Dates are in UTC+5.
 - The JavaScript is formatted with Prettier (120 columns), checked in CI. Stopping homework early now always shows
   the answers straight away (before, a request in the same millisecond could still see them hidden).
 
+**Privacy and the Wi-Fi hub**
+- Nothing loads from Google any more. The Classic theme's Manrope font is served from the site (SIL Open Font License), and
+  the Content-Security-Policy no longer allows Google Fonts.
+- STUN for direct phone links is a setting (`STUN_URLS`, or `none`). The default is Cloudflare's STUN server instead of Google's.
+- The Wi-Fi hub can run on https: `npm run lan:https` makes its own certificate with Node's built-in crypto (no openssl, no
+  packages), names every address of the computer in it, and sends `http://` visitors to `https://` on the same port. Own
+  certificate files work too (`HTTPS_CERT`, `HTTPS_KEY`). With https the browser's encryption, the microphone and the phone
+  remote work on Wi-Fi.
+- SECURITY.md lists the outside services (only STUN). The README answers "what if the project stops?" and explains the licence terms.
+- "Uni Ticket Defense" is now "Exam Ticket Practice"; new share banner and page description; screenshots show skimquiz.site.
+
 **Languages**
 - Spanish, German, French, Portuguese, Turkish, Chinese and Arabic are now complete: about 800 strings that only Kazakh
   and Russian had before.

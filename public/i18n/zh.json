@@ -1,5 +1,5 @@
 {
-  "v": 22,
+  "v": 23,
   "lang": "zh",
   "dir": "ltr",
   "t": {
@@ -931,10 +931,7 @@
     "Could not reach the server. Opening homework needs an internet connection.": "无法连接服务器。打开作业需要网络连接。",
     "This homework could not be loaded. Try again in a minute.": "无法加载作业。请一分钟后重试。",
     "Quizzes & Live Games": "测验与实时游戏",
-    "Exams & Uni Study": "考试与大学复习",
     "Classroom & Files": "课堂与文件",
-    "Uni Ticket Defense": "大学考题口述/默写模式",
-    "Write-your-answer uni exam mode: offline smart key-point grader, step-order check, Cloze & FSRS.": "大学考题默写模式：离线智能要点评分、步骤顺序检测、自动填空与 FSRS 记忆调度。",
     "Exam question selection": "考试抽题方式",
     "Precise (by answer count)": "精确配比（按正确答案数）",
     "Random from pool": "从题库完全随机",
@@ -973,7 +970,6 @@
     "Lock completed stages (no going back)": "锁定已完成阶段（不可返回）",
     "Add a Topic tag to questions in the builder (or > Topic: Name in .md) to use topic quotas.": "在编辑器中为题目添加主题标签（或在 .md 中写 > Topic: 名称）即可按主题配额抽题。",
     "Topic / tag (optional, e.g. Cardio)": "主题/标签（可选，如 心脏）",
-    "Uni Ticket Defense (Write & Check)": "考题默写与智能检查",
     "Fill-in-the-Blanks (Auto Cloze)": "自动填空练习（Cloze）",
     "Oral Exam Draw (3 min prep)": "随机抽题（3分钟准备）",
     "10-ticket flip sprint": "10 题翻卡冲刺",
@@ -989,7 +985,6 @@
     "Check blanks": "检查填空",
     "Blank (review soon)": "没记住（尽快复习）",
     "Shaky": "有点模糊",
-    "Uni Ticket Defense complete!": "考题默写完成！",
     "Type everything you remember (typos & casual wording are fine)...": "写下你能记住的所有要点（拼写错误或口语表达都没关系）...",
     "Next stage": "下一阶段",
     "Out of lives": "生命耗尽",
@@ -1710,7 +1705,13 @@
     "Demo: every question type": "演示：所有题型",
     "15 questions, one of each kind, with a picture and a sound. Play it or open it to see how each is made.": "15 道题，每种题型各一道，包含一张图片和一段声音。可以直接玩，也可以打开看看每道题是怎么做的。",
     "The demo has one question of each type. Save it to play it, host it live or give it as homework.": "演示包含每种题型各一道题。保存后可以自己玩、实时主持或布置为作业。",
-    "The demo needs the internet once. Here is a short example instead.": "演示需要联网一次。这里先给你一个简短示例。"
+    "The demo needs the internet once. Here is a short example instead.": "演示需要联网一次。这里先给你一个简短示例。",
+    "Exam Ticket Practice": "考题练习",
+    "Exam Ticket Practice (Write & Check)": "考题练习（默写与检查）",
+    "Exam ticket practice complete!": "考题练习完成！",
+    "Write-your-answer exam mode: offline smart key-point grader, step-order check, Cloze & FSRS.": "考题默写模式：离线智能要点评分、步骤顺序检测、自动填空与 FSRS 记忆调度。",
+    "EXAM TICKET PRACTICE": "考题练习",
+    "EXAM TICKET · CLOZE": "考题 · 填空"
   },
   "p": {
     "+{0} for each correct answer in a row after the first. Tops out at +{1} ({2} in a row). A wrong answer resets it.": "第一题之后每连续答对一题 +{0}。最多 +{1}（连续 {2} 题）。答错会重置。",
@@ -1868,7 +1869,6 @@
     "Best: {0} points · {1} run saved on this device": "最高：{0} 分 · 此设备已保存 {1} 次",
     "Mastery Drill ({0} at a time)": "掌握训练（每次 {0} 题）",
     "MASTERY DRILL · {0} AT A TIME": "掌握训练 · 每次 {0} 题",
-    "Uni ticket memorizer: {0}-card sprints, hints & smart re-queue.": "大学考签记忆器：{0} 张一组的冲刺、提示和智能重排。",
     "Total: {0} questions ({1} × 1-answer, {2} × 2-answer, {3} × 3-answer). Pool has {4} / {5} / {6} — add more to reach the full mix.": "共 {0} 题（{1} × 单答案，{2} × 双答案，{3} × 三答案）。题库有 {4} / {5} / {6} 道——再添加一些以凑满组合。",
     "Total: {0} questions ({1} × 1-answer, {2} × 2-answer, {3} × 3-answer). Pool has {4} / {5} / {6}.": "共 {0} 题（{1} × 单答案，{2} × 双答案，{3} × 三答案）。题库有 {4} / {5} / {6} 道。",
     "Set at least one count above 0, or every play will use all {0} questions.": "请至少把一个数量设为大于 0，否则每局都会使用全部 {0} 道题。",
@@ -2025,6 +2025,7 @@
     "Practised {0} times · best {1}": "已练习 {0} 次 · 最佳 {1}",
     "Practised {0} time · best {1}": "已练习 {0} 次 · 最佳 {1}",
     "Homework to do: {0}": "待完成作业：{0}",
-    "Next due {s}:": "下一个截止 {s}："
+    "Next due {s}:": "下一个截止 {s}：",
+    "Exam ticket memorizer: {0}-card sprints, hints & smart re-queue.": "考题记忆：每轮 {0} 张卡片、提示与智能重排。"
   }
 }

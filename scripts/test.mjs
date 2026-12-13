@@ -55,10 +55,10 @@ const freePort = () =>
     });
   });
 
-async function withHub(fn) {
+async function withHub(fn, { https = false } = {}) {
   const port = await freePort();
   const dir = mkdtempSync(path.join(tmpdir(), 'skimquiz-test-'));
-  const hub = spawn(process.execPath, ['lan-hub.mjs'], {
+  const hub = spawn(process.execPath, ['lan-hub.mjs', ...(https ? ['--https'] : [])], {
     cwd: ROOT,
     env: {
       ...process.env,
@@ -72,10 +72,19 @@ async function withHub(fn) {
     },
     stdio: 'ignore',
   });
-  const base = `http://127.0.0.1:${port}`;
+  const base = `${https ? 'https' : 'http'}://127.0.0.1:${port}`;
   for (let i = 0; i < 50; i += 1) {
     try {
-      if ((await fetch(base)).ok) break;
+      // the https hub's certificate is self-signed: any answer (even a refused certificate) means it is up
+      if (
+        https
+          ? await fetch(base).then(
+              () => true,
+              e => e.cause?.code !== 'ECONNREFUSED'
+            )
+          : (await fetch(base)).ok
+      )
+        break;
     } catch {
       /* not up yet */
     }
@@ -102,6 +111,14 @@ for (const [name, file, extra] of [
   ['penetration test, round 2', 'tests/pentest_round2.mjs'],
 ])
   await withHub(base => run(name, [file, base, ...(extra ? [extra] : [])]));
+
+// The same security suite again over https (the Wi-Fi hub's --https mode, with its own self-signed certificate).
+await withHub(
+  base => run('server security over https', ['tests/security.test.mjs', base], { NODE_TLS_REJECT_UNAUTHORIZED: '0' }),
+  {
+    https: true,
+  }
+);
 
 const failed = results.filter(r => !r.ok);
 console.log(

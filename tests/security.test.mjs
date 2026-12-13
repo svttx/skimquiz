@@ -1,8 +1,9 @@
 import crypto from 'node:crypto';
 import http from 'node:http';
+import https from 'node:https';
 const BASE = process.argv[2] || 'http://127.0.0.1:8899';
 const WS = BASE.replace(/^http/, 'ws');
-const PORT = Number(new URL(BASE).port || 80);
+const PORT = Number(new URL(BASE).port || (BASE.startsWith('https:') ? 443 : 80));
 const sha = t => crypto.createHash('sha256').update(String(t)).digest('hex');
 let pass = 0,
   fail = 0;
@@ -103,7 +104,8 @@ const late2 = await conn(`/room/ABCDE?role=player&name=Late&jp=${proof}`);
 ok(late2.msgs[0]?.t === 'hello', 'unlocked room accepts again');
 // 6 origin
 const originStatus = await new Promise(resolve => {
-  const req = http.request({
+  const req = (BASE.startsWith('https:') ? https : http).request({
+    rejectUnauthorized: false,
     host: new URL(BASE).hostname,
     port: PORT,
     path: '/room/ABCDE?role=player&name=x',

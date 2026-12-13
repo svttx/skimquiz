@@ -1,5 +1,7 @@
+import sys
 import asyncio
 from playwright.async_api import async_playwright
+BASE = (sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8899').rstrip('/')
 MD = open('tests/fixtures/allkinds.md').read()
 async def answer(p, q):
     k = q['kind']
@@ -28,7 +30,7 @@ async def main():
         async def page(url):
             ctx = await b.new_context(bypass_csp=True); p = await ctx.new_page(); errs = []; p.on('pageerror', lambda e: errs.append(str(e))); p.errs = errs
             await p.goto(url); await p.wait_for_function('typeof setView === "function" && state.db'); return p
-        t = await page('http://127.0.0.1:8899/')
+        t = await page(BASE + '/')
         await t.evaluate("async (md) => { await ensureEditor(); setView('make'); setMode('text'); $('#markdownInput').value = md; $('#markdownInput').dispatchEvent(new Event('input', {bubbles:true})); }", MD)
         await t.evaluate('ensureHost().then(() => hostLiveQuiz())')
         await t.wait_for_function("state.host && state.host.status === 'waiting' && state.host.code", timeout=15000)

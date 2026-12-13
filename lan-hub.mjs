@@ -2,8 +2,11 @@
 /*! SkimQuiz | Copyright (C) 2026 svttx (https://github.com/svttx) | AGPL-3.0-only with an attribution term: keep the credit. See LICENSE and NOTICE. */
 // SkimQuiz Wi-Fi hub: zero dependencies, no internet needed. Serves ./public and runs the same relay as the Worker.
 // Usage: node lan-hub.mjs   (PORT=8787 by default; HOST=0.0.0.0 by default, set HOST=127.0.0.1 to keep it on this computer)
+//        node lan-hub.mjs --https   (encrypted: makes its own certificate, or uses HTTPS_CERT / HTTPS_KEY files)
 // Works from any folder: public/ and shares/ are found next to this file.
 import http from 'node:http';
+import https from 'node:https';
+import net from 'node:net';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -19,6 +22,12 @@ const PUBLIC_ARG = process.argv.find(arg => arg.startsWith('--public='));
 const ROOT = path.resolve(HERE, PUBLIC_ARG ? PUBLIC_ARG.slice(9) : 'public');
 // Where shared quizzes and saved leaderboards live (mount this as a volume in Docker). Defaults to this folder.
 const DATA_DIR = path.resolve(process.env.DATA_DIR || HERE);
+// --https (or HTTPS=1): serve over TLS so the browser's own encryption (Web Crypto, the microphone, the phone remote) works
+// on Wi-Fi too. HTTPS_CERT and HTTPS_KEY point to your own PEM files; without them the hub makes a self-signed certificate.
+const HTTPS_ON =
+  process.argv.includes('--https') ||
+  /^(1|true|yes)$/i.test(process.env.HTTPS || '') ||
+  Boolean(process.env.HTTPS_CERT && process.env.HTTPS_KEY);
 // Behind a reverse proxy (Caddy, nginx) every request comes from the proxy; TRUST_PROXY=1 uses the client address it forwards.
 const TRUST_PROXY = /^(1|true|yes)$/i.test(process.env.TRUST_PROXY || '');
 const MIME = {
@@ -844,7 +853,7 @@ function secHeaders(host) {
     'x-frame-options': 'DENY',
     'referrer-policy': 'no-referrer',
     'permissions-policy': 'camera=(), microphone=(self), geolocation=()', // the microphone only for recording a sound in the quiz maker
-    'content-security-policy': `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' https://fonts.gstatic.com; connect-src 'self'${self}; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'`,
+    'content-security-policy': `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; connect-src 'self'${self}; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'`,
   };
 }
 // Student codes, version 2 (same as the Worker's codeSeal): the browser sends a PBKDF2-stretched code key, and only an HMAC of it,
@@ -1146,8 +1155,21 @@ function shareApi(req, res, p, url) {
   return sendJson(res, 405, { error: 'Method not allowed' });
 }
 
+const DEFAULT_STUN = 'stun:stun.cloudflare.com:3478';
+
 function iceServers() {
-  const list = [{ urls: 'stun:stun.l.google.com:19302' }];
+  // STUN_URLS: comma-separated stun: addresses, or "none". Default: Cloudflare's public STUN server (the hosted site already
+  // runs on Cloudflare, so no other company is involved). On one Wi-Fi network phones connect without STUN at all.
+  const stunSetting = String(process.env.STUN_URLS ?? '').trim();
+  const stun =
+    stunSetting.toLowerCase() === 'none'
+      ? []
+      : (stunSetting || DEFAULT_STUN)
+          .split(',')
+          .map(item => item.trim())
+          .filter(item => /^stuns?:[^\s]+$/.test(item))
+          .slice(0, 4);
+  const list = stun.length ? [{ urls: stun }] : [];
   const urls = String(process.env.TURN_URLS || '')
     .split(',')
     .map(item => item.trim())
@@ -1161,7 +1183,106 @@ function iceServers() {
   return list;
 }
 
-const server = http.createServer((req, res) => {
+/* ---------- Self-signed certificate for --https, made with Node's crypto only (no openssl, no packages) ----------
+   An ECDSA P-256 key and an X.509 v3 certificate for "SkimQuiz hub", valid 397 days, naming localhost and every IPv4 address
+   of this computer. Kept in DATA_DIR/hub-https/ and made again when the computer's addresses change (a new Wi-Fi network),
+   so phones accept it once per network. */
+const der = (tag, ...parts) => {
+  const body = Buffer.concat(parts);
+  const n = body.length;
+  const len = n < 0x80 ? Buffer.from([n]) : n < 0x100 ? Buffer.from([0x81, n]) : Buffer.from([0x82, n >> 8, n & 0xff]);
+  return Buffer.concat([Buffer.from([tag]), len, body]);
+};
+const derOid = text => {
+  const [a, b, ...rest] = text.split('.').map(Number);
+  const bytes = [40 * a + b];
+  for (const value of rest) {
+    const chunk = [value & 0x7f];
+    for (let v = value >> 7; v > 0; v >>= 7) chunk.unshift((v & 0x7f) | 0x80);
+    bytes.push(...chunk);
+  }
+  return der(0x06, Buffer.from(bytes));
+};
+const derTime = date => der(0x17, Buffer.from(date.toISOString().replace(/[-:T]/g, '').slice(2, 14) + 'Z'));
+const derName = cn => der(0x30, der(0x31, der(0x30, derOid('2.5.4.3'), der(0x0c, Buffer.from(cn)))));
+
+function hubAddresses() {
+  const ips = ['127.0.0.1'];
+  for (const list of Object.values(os.networkInterfaces()))
+    for (const i of list || []) if (i.family === 'IPv4' && !i.internal) ips.push(i.address);
+  return [...new Set(ips)];
+}
+
+function makeSelfSignedCert(ips) {
+  const { privateKey, publicKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const serial = crypto.randomBytes(16);
+  serial[0] &= 0x7f;
+  serial[0] |= 0x01;
+  const sigAlg = der(0x30, derOid('1.2.840.10045.4.3.2'));
+  const now = Date.now();
+  const altNames = der(
+    0x30,
+    der(0x82, Buffer.from('localhost')),
+    ...ips.map(ip => der(0x87, Buffer.from(ip.split('.').map(Number))))
+  );
+  const extensions = der(
+    0xa3,
+    der(
+      0x30,
+      der(0x30, derOid('2.5.29.17'), der(0x04, altNames)),
+      der(0x30, derOid('2.5.29.19'), der(0x01, Buffer.from([0xff])), der(0x04, der(0x30))),
+      der(0x30, derOid('2.5.29.37'), der(0x04, der(0x30, derOid('1.3.6.1.5.5.7.3.1'))))
+    )
+  );
+  const tbs = der(
+    0x30,
+    der(0xa0, der(0x02, Buffer.from([2]))),
+    der(0x02, serial),
+    sigAlg,
+    derName('SkimQuiz hub'),
+    der(0x30, derTime(new Date(now - 3600e3)), derTime(new Date(now + 397 * 86400e3))),
+    derName('SkimQuiz hub'),
+    publicKey.export({ type: 'spki', format: 'der' }),
+    extensions
+  );
+  const signature = crypto.sign('sha256', tbs, privateKey);
+  const cert = der(0x30, tbs, sigAlg, der(0x03, Buffer.from([0]), signature));
+  const pem = `-----BEGIN CERTIFICATE-----\n${cert
+    .toString('base64')
+    .match(/.{1,64}/g)
+    .join('\n')}\n-----END CERTIFICATE-----\n`;
+  return { cert: pem, key: privateKey.export({ type: 'pkcs8', format: 'pem' }) };
+}
+
+function httpsOptions() {
+  if (process.env.HTTPS_CERT && process.env.HTTPS_KEY)
+    return {
+      cert: fs.readFileSync(process.env.HTTPS_CERT),
+      key: fs.readFileSync(process.env.HTTPS_KEY),
+      own: true,
+    };
+  const dir = path.join(DATA_DIR, 'hub-https');
+  const certFile = path.join(dir, 'cert.pem');
+  const keyFile = path.join(dir, 'key.pem');
+  const ips = hubAddresses();
+  try {
+    const cert = fs.readFileSync(certFile);
+    const x509 = new crypto.X509Certificate(cert);
+    const covered = ips.every(ip => x509.checkIP(ip));
+    if (covered && Date.parse(x509.validTo) > Date.now() + 7 * 86400e3)
+      return { cert, key: fs.readFileSync(keyFile), fingerprint: x509.fingerprint256 };
+  } catch {
+    /* none yet, or unreadable: make a new one */
+  }
+  const made = makeSelfSignedCert(ips);
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  fs.writeFileSync(keyFile, made.key, { mode: 0o600 });
+  fs.writeFileSync(certFile, made.cert);
+  return { ...made, fingerprint: new crypto.X509Certificate(made.cert).fingerprint256, fresh: true };
+}
+
+const TLS = HTTPS_ON ? httpsOptions() : null;
+const onRequest = (req, res) => {
   let p;
   let url;
   try {
@@ -1224,7 +1345,29 @@ const server = http.createServer((req, res) => {
     }
     sendStatic(req, res, MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', body);
   });
+};
+
+// With --https one port answers both: TLS goes to the https server, and a plain http request (someone typed http://) is sent
+// to the https:// address instead.
+const server = TLS ? https.createServer({ cert: TLS.cert, key: TLS.key }, onRequest) : http.createServer(onRequest);
+const redirectToHttps = http.createServer((req, res) => {
+  const host = String(req.headers.host || '').replace(/[^\w.:[\]-]/g, '') || `localhost:${PORT}`;
+  res.writeHead(301, { location: `https://${host}${req.url.startsWith('/') ? req.url : '/'}`, connection: 'close' });
+  res.end();
 });
+const front = TLS
+  ? net.createServer(socket => {
+      socket.on('error', () => {});
+      // Read exactly one byte to tell TLS (0x16) from plain http, put it back and hand the socket on. ('readable' + read(1)
+      // keeps the byte in the stream the TLS layer reads; a 'data' listener would lose it.)
+      socket.once('readable', () => {
+        const first = socket.read(1);
+        if (!first) return socket.destroy();
+        socket.unshift(first);
+        (first[0] === 0x16 ? server : redirectToHttps).emit('connection', socket);
+      });
+    })
+  : server;
 
 // Static files: an ETag so a phone that already has a file gets a tiny "304 Not Modified", and gzip for text, so 30 phones joining
 // at once over the classroom router download about a quarter of the bytes. Compressed copies are kept in memory by content hash.
@@ -1538,20 +1681,30 @@ server.on('upgrade', (req, socket) => {
   }
 });
 
-server.listen(PORT, HOST, () => {
+front.listen(PORT, HOST, () => {
+  const scheme = TLS ? 'https' : 'http';
   console.log(`SkimQuiz hub running. Host and players open one of:`);
   if (HOST === '0.0.0.0')
     for (const list of Object.values(os.networkInterfaces()))
-      for (const i of list || []) if (i.family === 'IPv4' && !i.internal) console.log(`  http://${i.address}:${PORT}`);
-  console.log(`  http://localhost:${PORT}  (this computer)`);
+      for (const i of list || [])
+        if (i.family === 'IPv4' && !i.internal) console.log(`  ${scheme}://${i.address}:${PORT}`);
+  console.log(`  ${scheme}://localhost:${PORT}  (this computer)`);
   if (!process.env.DATA_KEY)
     console.log(
       'Note: DATA_KEY is not set, so saved results are not encrypted on disk. Set it to the output of: openssl rand -base64 32'
     );
   else if (process.env.DATA_KEY.length < 24)
     console.log('Warning: DATA_KEY is short. Use a long random value (openssl rand -base64 32), not a password.');
-  console.log(
-    'Note: plain http on Wi-Fi is not encrypted. Anyone on this network can read room traffic; use it on a trusted classroom network.'
-  );
+  if (!TLS)
+    console.log(
+      'Note: plain http on Wi-Fi is not encrypted, and browsers switch off their own encryption on it. Start with --https to fix both.'
+    );
+  else if (TLS.own) console.log('https: using your certificate (HTTPS_CERT, HTTPS_KEY).');
+  else {
+    console.log(
+      `https: self-signed certificate${TLS.fresh ? ' (new)' : ''}. The first time, each phone shows a warning: tap Advanced, then Proceed.`
+    );
+    console.log(`  Certificate fingerprint (SHA-256): ${TLS.fingerprint}`);
+  }
 });
-process.on('SIGTERM', () => server.close(() => process.exit(0)));
+process.on('SIGTERM', () => front.close(() => process.exit(0)));

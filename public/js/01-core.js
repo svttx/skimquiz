@@ -156,13 +156,14 @@ async function unseal(key, data) {
 }
 
 // WebRTC servers. The server can add a TURN relay (GET /api/ice, set with TURN_URLS in wrangler.jsonc or the environment of
-// lan-hub.mjs) for school networks that block direct connections; until that answer arrives the public STUN server is used.
-let P2P_ICE = [{ urls: 'stun:stun.l.google.com:19302' }];
+// lan-hub.mjs) for school networks that block direct connections, and picks the STUN server (STUN_URLS). Until that answer
+// arrives Cloudflare's public STUN server is used; the hosted site runs on Cloudflare already.
+let P2P_ICE = [{ urls: 'stun:stun.cloudflare.com:3478' }];
 // Asked once per day at most, and only when a live room opens (ensureHost / ensurePlayer), not on every page load.
 const ICE_CACHE_KEY = 'skimquiz-ice';
 function loadIceServers() {
   const use = list => {
-    if (Array.isArray(list) && list.length) P2P_ICE = list.slice(0, 5);
+    if (Array.isArray(list)) P2P_ICE = list.slice(0, 5); // an empty list (STUN_URLS=none) is allowed
   };
   try {
     const cached = JSON.parse(localStorage.getItem(ICE_CACHE_KEY) || 'null');
@@ -176,9 +177,8 @@ function loadIceServers() {
   fetch(`${getApiBase()}/api/ice`, { cache: 'no-store' })
     .then(r => (r.ok ? r.json() : null))
     .then(data => {
-      const list = Array.isArray(data?.iceServers)
-        ? data.iceServers.filter(item => item && (typeof item.urls === 'string' || Array.isArray(item.urls)))
-        : [];
+      if (!Array.isArray(data?.iceServers)) return; // no answer: keep the default
+      const list = data.iceServers.filter(item => item && (typeof item.urls === 'string' || Array.isArray(item.urls)));
       use(list);
       try {
         localStorage.setItem(ICE_CACHE_KEY, JSON.stringify({ at: Date.now(), list }));
@@ -858,7 +858,7 @@ function peekCardMeta(raw) {
 function cardKindInfo(record, tone) {
   const type = recordType(record);
   if (type === 'tickets' && record.studyMode === 'write')
-    return { label: 'Uni Ticket Defense', icon: 'shield-check', tag: 'tickets uni write defense' };
+    return { label: 'Exam Ticket Practice', icon: 'shield-check', tag: 'tickets exam write practice defense' };
   if (type === 'tickets') return { label: CONTENT_TYPES.tickets.label, icon: TYPE_ICONS.tickets, tag: 'tickets' };
   if (type === 'flashcards')
     return { label: CONTENT_TYPES.flashcards.label, icon: TYPE_ICONS.flashcards, tag: 'flashcards cards' };

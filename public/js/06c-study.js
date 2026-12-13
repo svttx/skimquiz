@@ -1,7 +1,7 @@
 /*! SkimQuiz | Copyright (C) 2026 svttx (https://github.com/svttx) | AGPL-3.0-only with an attribution term: keep the credit. See LICENSE and NOTICE. */
 'use strict';
 
-/* 100% client-side Mastery Drill & Uni Exam Ticket Memorizer (zero server requests, zero API keys, zero Cloudflare load).
+/* 100% client-side Mastery Drill & Exam Ticket Memorizer (zero server requests, zero API keys, zero Cloudflare load).
    - Exam Tickets: 5/10-card micro-sprints, Classic flip OR optional Smart Write & Check (5-layer local NLP grader: EN/RU stemming,
      Damerau-Levenshtein + trigram fuzzy matching, deck IDF weighting, anchor-by-anchor coverage & step-order check, 1-tap override,
      optional browser voice dictation) OR Auto Fill-in-the-Blanks (Cloze), plus Simple re-queue OR FSRS Exam-Date Scheduler.
@@ -525,7 +525,7 @@ function fsrsUpdate(card, rate, now = Date.now()) {
   };
 }
 
-/* ==================== 1. UNI EXAM TICKETS MEMORIZER ==================== */
+/* ==================== 1. EXAM TICKETS MEMORIZER ==================== */
 function startLocalTickets(quiz) {
   stopLocalTimer();
   const key = deckHash(quiz.title, quiz.tickets.length);
@@ -562,9 +562,9 @@ function startLocalTickets(quiz) {
   setView('play');
   $('#playModeLabel').textContent =
     studyMode === 'write'
-      ? 'UNI TICKET DEFENSE'
+      ? 'EXAM TICKET PRACTICE'
       : studyMode === 'cloze'
-        ? 'UNI TICKET · CLOZE'
+        ? 'EXAM TICKET · CLOZE'
         : 'EXAM TICKETS · MASTERY';
   renderTicketsView();
 }
@@ -598,9 +598,9 @@ function startTicketSprint(run, size, forcedMode = '') {
   }
   $('#playModeLabel').textContent =
     run.studyMode === 'write'
-      ? 'UNI TICKET DEFENSE'
+      ? 'EXAM TICKET PRACTICE'
       : run.studyMode === 'cloze'
-        ? 'UNI TICKET · CLOZE'
+        ? 'EXAM TICKET · CLOZE'
         : 'EXAM TICKETS · MASTERY';
   run.sprintSize = size;
   run.defenseScores = [];
@@ -663,7 +663,7 @@ function renderTicketsView() {
       <h2 class="play-question">${escapeHTML(run.quiz.title)}</h2>
       <p class="muted">${weakCount ? `${weakCount} ticket${weakCount === 1 ? '' : 's'} left to master.` : 'Every ticket is mastered! Pick a mode to refresh or simulate an exam.'}${avgExamRecall !== null ? ` Predicted recall${run.examDays ? ` in ${run.examDays}d` : ''}: <strong>${avgExamRecall}%</strong>.` : ' Missed tickets return 2 cards later; shaky ones return 5 cards later.'}</p>
       <div class="actions" style="margin-top:10px">
-        <button class="button button-primary" id="tkStartDefense">Uni Ticket Defense (Write &amp; Check)</button>
+        <button class="button button-primary" id="tkStartDefense">Exam Ticket Practice (Write &amp; Check)</button>
         <button class="button" id="tkStartCloze">Fill-in-the-Blanks (Auto Cloze)</button>
         <button class="button" id="tkExamSim">Oral Exam Draw (3 min prep)</button>
       </div>
@@ -721,7 +721,7 @@ function renderTicketsView() {
       : null;
     $('#playStage').innerHTML = `<div class="play-card result-hero">
       <div class="result-score">${avgCov !== null ? `${avgCov}%` : `${pct}%`}</div>
-      <h2>${run.studyMode === 'write' ? 'Uni Ticket Defense complete!' : 'Sprint complete!'}</h2>
+      <h2>${run.studyMode === 'write' ? 'Exam ticket practice complete!' : 'Sprint complete!'}</h2>
       <p>${avgCov !== null ? `Average answer coverage: <strong>${avgCov}%</strong> across ${run.defenseScores.length} checked ticket${run.defenseScores.length === 1 ? '' : 's'}. ` : ''}You mastered <strong>${mastered} of ${total}</strong> tickets in <strong>${escapeHTML(run.quiz.title)}</strong>.</p>
       <div class="actions" style="justify-content:center;margin-top:8px">
         ${weakLeft ? `<button class="button button-primary" id="tkNextSprint">Next ${Math.min(run.sprintSize || 5, weakLeft)} tickets →</button>` : ''}

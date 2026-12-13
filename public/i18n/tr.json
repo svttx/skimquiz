@@ -1,5 +1,5 @@
 {
-  "v": 22,
+  "v": 23,
   "lang": "tr",
   "dir": "ltr",
   "t": {
@@ -931,10 +931,7 @@
     "Could not reach the server. Opening homework needs an internet connection.": "Sunucuya ulaşılamadı. Ödevi açmak için internet bağlantısı gerekir.",
     "This homework could not be loaded. Try again in a minute.": "Ödev yüklenemedi. Bir dakika sonra tekrar deneyin.",
     "Quizzes & Live Games": "Testler ve Canlı Oyunlar",
-    "Exams & Uni Study": "Sınavlar ve Üniversite Çalışması",
     "Classroom & Files": "Sınıf ve Dosyalar",
-    "Uni Ticket Defense": "Üniversite Konu Savunması",
-    "Write-your-answer uni exam mode: offline smart key-point grader, step-order check, Cloze & FSRS.": "Yazılı sınav modu: çevrimdışı anahtar nokta değerlendirici, adım sırası kontrolü, boşluk doldurma ve FSRS.",
     "Exam question selection": "Sınav sorusu seçimi",
     "Precise (by answer count)": "Kesin (cevap sayısına göre)",
     "Random from pool": "Havuzdan rastgele",
@@ -973,7 +970,6 @@
     "Lock completed stages (no going back)": "Tamamlanan aşamaları kilitle (geri dönüş yok)",
     "Add a Topic tag to questions in the builder (or > Topic: Name in .md) to use topic quotas.": "Konu kotası için sorulara Konu etiketi ekleyin (veya .md içinde > Topic: Ad).",
     "Topic / tag (optional, e.g. Cardio)": "Konu / etiket (isteğe bağlı, ör. Kardiyo)",
-    "Uni Ticket Defense (Write & Check)": "Konu Savunması (Yaz ve Kontrol Et)",
     "Fill-in-the-Blanks (Auto Cloze)": "Boşluk Doldurma (Oto Cloze)",
     "Oral Exam Draw (3 min prep)": "Rastgele konu çek (3 dk hazırlık)",
     "10-ticket flip sprint": "10 konuluk sprint",
@@ -989,7 +985,6 @@
     "Check blanks": "Boşlukları kontrol et",
     "Blank (review soon)": "Hatırlamadım (yakında tekrar)",
     "Shaky": "Emin değilim",
-    "Uni Ticket Defense complete!": "Konu savunması tamamlandı!",
     "Type everything you remember (typos & casual wording are fine)...": "Hatırladığın her şeyi yaz (yazım hataları ve kendi cümlelerin sorun değil)...",
     "Next stage": "Sonraki aşama",
     "Out of lives": "Can bitti",
@@ -1710,7 +1705,13 @@
     "Demo: every question type": "Demo: tüm soru türleri",
     "15 questions, one of each kind, with a picture and a sound. Play it or open it to see how each is made.": "Her türden bir tane olmak üzere 15 soru, bir resim ve bir sesle. Oynayın ya da her birinin nasıl yapıldığını görmek için açın.",
     "The demo has one question of each type. Save it to play it, host it live or give it as homework.": "Demoda her türden bir soru var. Oynamak, canlı sunmak veya ödev olarak vermek için kaydedin.",
-    "The demo needs the internet once. Here is a short example instead.": "Demo bir kez internet gerektirir. Bunun yerine kısa bir örnek burada."
+    "The demo needs the internet once. Here is a short example instead.": "Demo bir kez internet gerektirir. Bunun yerine kısa bir örnek burada.",
+    "Exam Ticket Practice": "Sınav Konusu Çalışması",
+    "Exam Ticket Practice (Write & Check)": "Sınav Konusu Çalışması (Yaz ve Kontrol Et)",
+    "Exam ticket practice complete!": "Sınav konusu çalışması tamamlandı!",
+    "Write-your-answer exam mode: offline smart key-point grader, step-order check, Cloze & FSRS.": "Yazılı sınav modu: çevrimdışı anahtar nokta değerlendirici, adım sırası kontrolü, boşluk doldurma ve FSRS.",
+    "EXAM TICKET PRACTICE": "SINAV KONUSU ÇALIŞMASI",
+    "EXAM TICKET · CLOZE": "KONU · BOŞLUKLAR"
   },
   "p": {
     "+{0} for each correct answer in a row after the first. Tops out at +{1} ({2} in a row). A wrong answer resets it.": "İlkinden sonra art arda her doğru cevap için +{0}. En fazla +{1} ({2} art arda). Yanlış cevap seriyi sıfırlar.",
@@ -1868,7 +1869,6 @@
     "Best: {0} points · {1} run saved on this device": "En iyi: {0} puan · bu cihazda {1} deneme kayıtlı",
     "Mastery Drill ({0} at a time)": "Ustalık Çalışması (bir seferde {0})",
     "MASTERY DRILL · {0} AT A TIME": "USTALIK ÇALIŞMASI · BİR SEFERDE {0}",
-    "Uni ticket memorizer: {0}-card sprints, hints & smart re-queue.": "Üniversite bileti ezberleyici: {0} kartlık sprintler, ipuçları ve akıllı tekrar sırası.",
     "Total: {0} questions ({1} × 1-answer, {2} × 2-answer, {3} × 3-answer). Pool has {4} / {5} / {6} — add more to reach the full mix.": "Toplam: {0} soru ({1} × 1 cevaplı, {2} × 2 cevaplı, {3} × 3 cevaplı). Havuzda {4} / {5} / {6} var — tam karışıma ulaşmak için daha fazla ekleyin.",
     "Total: {0} questions ({1} × 1-answer, {2} × 2-answer, {3} × 3-answer). Pool has {4} / {5} / {6}.": "Toplam: {0} soru ({1} × 1 cevaplı, {2} × 2 cevaplı, {3} × 3 cevaplı). Havuzda {4} / {5} / {6} var.",
     "Set at least one count above 0, or every play will use all {0} questions.": "En az bir sayıyı 0'ın üstüne ayarlayın, yoksa her oyun {0} sorunun hepsini kullanır.",
@@ -2025,6 +2025,7 @@
     "Practised {0} times · best {1}": "{0} kez çalışıldı · en iyi {1}",
     "Practised {0} time · best {1}": "{0} kez çalışıldı · en iyi {1}",
     "Homework to do: {0}": "Yapılacak ödevler: {0}",
-    "Next due {s}:": "Sonraki teslim {s}:"
+    "Next due {s}:": "Sonraki teslim {s}:",
+    "Exam ticket memorizer: {0}-card sprints, hints & smart re-queue.": "Sınav konularını ezberle: {0} kartlık turlar, ipuçları ve akıllı tekrar."
   }
 }

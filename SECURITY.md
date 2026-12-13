@@ -45,11 +45,21 @@ Being honest about limits matters more than a long list above.
   offline). Use server marking for anything graded.
 - **Device flags make cheating visible, not impossible.** A technically skilled student with access to a laptop's disk could
   copy the browser's key. On phones the app sandbox prevents this. SkimQuiz deliberately does not use passkeys or accounts.
-- **The Wi-Fi hub on plain `http`** cannot use the browser's encryption. Use it on a classroom network you trust, or put it
-  behind https.
+- **The Wi-Fi hub on plain `http`** cannot use the browser's encryption. Start it with `--https` (`npm run lan:https`): it makes
+  its own certificate, so phones show a one-time warning, but the connection and live games are then encrypted.
 - **Live game scores** are worked out by the teacher's browser: fine for a classroom, not for prize contests.
 - **Floods of requests** are refused but still count against a Cloudflare plan; add the rate-limiting rule in
   [docs/SELF-HOSTING.md](docs/SELF-HOSTING.md).
+
+## Outside services
+
+SkimQuiz loads nothing from Google or any other third party: no analytics, no ads, no fonts or scripts from a CDN. The
+Content-Security-Policy only allows the site itself. The optional Classic theme's font is served from the site.
+
+The one outside service is a **STUN server**, which two browsers ask "what is my public address?" so they can connect
+directly for big picture downloads in live games. It sees that address and nothing else. The default is Cloudflare's
+(`stun.cloudflare.com`), the company that already hosts skimquiz.site; set `STUN_URLS` to your own server, or to `none`.
+On one Wi-Fi network no STUN server is needed.
 
 ## Cryptography used
 

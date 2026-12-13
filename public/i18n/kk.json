@@ -1,5 +1,5 @@
 {
-  "v": 22,
+  "v": 23,
   "lang": "kk",
   "dir": "ltr",
   "t": {
@@ -903,10 +903,7 @@
     "Could not reach the server. Opening homework needs an internet connection.": "Серверге қосылу мүмкін болмады. Үй тапсырмасын ашу үшін интернет керек.",
     "This homework could not be loaded. Try again in a minute.": "Бұл үй тапсырмасы жүктелмеді. Бір минуттан кейін қайталап көріңіз.",
     "Quizzes & Live Games": "Квиздер мен тікелей ойындар",
-    "Exams & Uni Study": "Емтихандар мен ЖОО-да оқу",
     "Classroom & Files": "Сынып және файлдар",
-    "Uni Ticket Defense": "ЖОО билетін қорғау",
-    "Write-your-answer uni exam mode: offline smart key-point grader, step-order check, Cloze & FSRS.": "Жауапты жазатын ЖОО емтихан режимі: интернетсіз негізгі ойларды тексеру, қадамдар ретін тексеру, Cloze және FSRS.",
     "Exam question selection": "Емтихан сұрақтарын таңдау",
     "Precise (by answer count)": "Дәл (жауап саны бойынша)",
     "Random from pool": "Жиынтықтан кездейсоқ",
@@ -945,7 +942,6 @@
     "Lock completed stages (no going back)": "Аяқталған бөлімдерді бекіту (артқа қайту жоқ)",
     "Add a Topic tag to questions in the builder (or > Topic: Name in .md) to use topic quotas.": "Тақырып үлестерін қолдану үшін құрастырушыда сұрақтарға тақырып белгісін қосыңыз (немесе .md-де > Topic: Атауы).",
     "Topic / tag (optional, e.g. Cardio)": "Тақырып / белгі (міндетті емес, мысалы, Кардио)",
-    "Uni Ticket Defense (Write & Check)": "ЖОО билетін қорғау (Жазу және тексеру)",
     "Fill-in-the-Blanks (Auto Cloze)": "Бос орынды толтыру (авто Cloze)",
     "Oral Exam Draw (3 min prep)": "Ауызша емтихан билеті (3 мин дайындық)",
     "10-ticket flip sprint": "10 билеттік спринт",
@@ -961,7 +957,6 @@
     "Check blanks": "Бос орындарды тексеру",
     "Blank (review soon)": "Бос (жақында қайталау)",
     "Shaky": "Сенімсіз",
-    "Uni Ticket Defense complete!": "ЖОО билетін қорғау аяқталды!",
     "Type everything you remember (typos & casual wording are fine)...": "Есіңізде барының бәрін жазыңыз (қателер мен еркін сөздер жарайды)...",
     "Next stage": "Келесі бөлім",
     "Out of lives": "Өмірлер таусылды",
@@ -1682,7 +1677,13 @@
     "Demo: every question type": "Демо: сұрақтың барлық түрі",
     "15 questions, one of each kind, with a picture and a sound. Play it or open it to see how each is made.": "15 сұрақ, әр түрінен біреуден, суреті мен дыбысы бар. Ойнап көріңіз немесе әрқайсысы қалай жасалғанын көру үшін ашыңыз.",
     "The demo has one question of each type. Save it to play it, host it live or give it as homework.": "Демода әр түрден бір сұрақ бар. Ойнау, тікелей өткізу немесе үйге беру үшін сақтаңыз.",
-    "The demo needs the internet once. Here is a short example instead.": "Демоға бір рет интернет керек. Орнына қысқа мысал."
+    "The demo needs the internet once. Here is a short example instead.": "Демоға бір рет интернет керек. Орнына қысқа мысал.",
+    "Exam Ticket Practice": "Билет бойынша жаттығу",
+    "Exam Ticket Practice (Write & Check)": "Билет бойынша жаттығу (Жазу және тексеру)",
+    "Exam ticket practice complete!": "Билет бойынша жаттығу аяқталды!",
+    "Write-your-answer exam mode: offline smart key-point grader, step-order check, Cloze & FSRS.": "Жауапты жазатын емтихан режимі: интернетсіз негізгі ойларды тексеру, қадамдар ретін тексеру, Cloze және FSRS.",
+    "EXAM TICKET PRACTICE": "БИЛЕТ БОЙЫНША ЖАТТЫҒУ",
+    "EXAM TICKET · CLOZE": "БИЛЕТ · БОС ОРЫНДАР"
   },
   "p": {
     "Total: {0} questions ({1} × 1-answer, {2} × 2-answer, {3} × 3-answer). Pool has {4} / {5} / {6} — add more to reach the full mix.": "Барлығы: {0} сұрақ ({1} × 1 жауапты, {2} × 2 жауапты, {3} × 3 жауапты). Жиынтықта {4} / {5} / {6} бар — толық үлес үшін тағы қосыңыз.",
@@ -1886,7 +1887,6 @@
     "Best: {0} points · {1} run saved on this device": "Ең жақсысы: {0} ұпай · осы құрылғыда {1} ойын сақталған",
     "Mastery Drill ({0} at a time)": "Меңгеру жаттығуы (бір уақытта {0})",
     "MASTERY DRILL · {0} AT A TIME": "МЕҢГЕРУ ЖАТТЫҒУЫ · БІР УАҚЫТТА {0}",
-    "Uni ticket memorizer: {0}-card sprints, hints & smart re-queue.": "ЖОО билеттерін жаттау: {0} карталық спринттер, кеңестер және ақылды кезек.",
     "Imported {0} questions. Check them, then press Save.": "{0} сұрақ импортталды. Тексеріп, Сақтау түймесін басыңыз.",
     "Imported {0} question. Check them, then press Save.": "{0} сұрақ импортталды. Тексеріп, Сақтау түймесін басыңыз.",
     "Skipped {0} rows with no right answer, fewer than 2 options, or a poll or open question: rows {s}.": "Дұрыс жауабы жоқ, 2-ден аз нұсқасы бар немесе сауалнама не ашық сұрақ болған {0} жол өткізілді: {s} жолдар.",
@@ -1997,6 +1997,7 @@
     "Practised {0} times · best {1}": "{0} рет жаттықты · ең жақсысы {1}",
     "Practised {0} time · best {1}": "{0} рет жаттықты · ең жақсысы {1}",
     "Homework to do: {0}": "Орындалатын тапсырмалар: {0}",
-    "Next due {s}:": "Жақын мерзім {s}:"
+    "Next due {s}:": "Жақын мерзім {s}:",
+    "Exam ticket memorizer: {0}-card sprints, hints & smart re-queue.": "Билет жаттау: {0} карталық спринттер, кеңестер және ақылды кезек."
   }
 }

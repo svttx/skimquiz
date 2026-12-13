@@ -1,5 +1,5 @@
 {
-  "v": 22,
+  "v": 23,
   "lang": "ru",
   "dir": "ltr",
   "t": {
@@ -903,10 +903,7 @@
     "Could not reach the server. Opening homework needs an internet connection.": "Не удалось связаться с сервером. Чтобы открыть домашнее задание, нужен интернет.",
     "This homework could not be loaded. Try again in a minute.": "Не удалось загрузить домашнее задание. Попробуйте через минуту.",
     "Quizzes & Live Games": "Тесты и живые игры",
-    "Exams & Uni Study": "Экзамены и учёба в вузе",
     "Classroom & Files": "Класс и файлы",
-    "Uni Ticket Defense": "Защита билетов вуза",
-    "Write-your-answer uni exam mode: offline smart key-point grader, step-order check, Cloze & FSRS.": "Режим письменных ответов на билеты: умная офлайн-проверка по ключевым пунктам, порядок шагов, пропуски и FSRS.",
     "Exam question selection": "Выбор вопросов экзамена",
     "Precise (by answer count)": "Точный (по числу ответов)",
     "Random from pool": "Случайно из банка вопросов",
@@ -945,7 +942,6 @@
     "Lock completed stages (no going back)": "Блокировать пройденные этапы (без возврата)",
     "Add a Topic tag to questions in the builder (or > Topic: Name in .md) to use topic quotas.": "Добавьте тег темы к вопросам в конструкторе (или > Topic: Название в .md), чтобы использовать квоты по темам.",
     "Topic / tag (optional, e.g. Cardio)": "Тема / тег (необязательно, напр. Кардио)",
-    "Uni Ticket Defense (Write & Check)": "Защита билетов (Написать и проверить)",
     "Fill-in-the-Blanks (Auto Cloze)": "Заполнить пропуски (Авто-Cloze)",
     "Oral Exam Draw (3 min prep)": "Тянуть билет (3 мин на подготовку)",
     "10-ticket flip sprint": "Спринт на 10 билетов",
@@ -961,7 +957,6 @@
     "Check blanks": "Проверить пропуски",
     "Blank (review soon)": "Не помню (скоро повторить)",
     "Shaky": "Неуверенно",
-    "Uni Ticket Defense complete!": "Защита билетов завершена!",
     "Type everything you remember (typos & casual wording are fine)...": "Напишите всё, что помните (опечатки и своими словами — нормально)...",
     "Next stage": "Следующий этап",
     "Out of lives": "Жизни закончились",
@@ -1682,7 +1677,13 @@
     "Demo: every question type": "Демо: все типы вопросов",
     "15 questions, one of each kind, with a picture and a sound. Play it or open it to see how each is made.": "15 вопросов, по одному каждого вида, с картинкой и звуком. Сыграйте или откройте, чтобы увидеть, как сделан каждый.",
     "The demo has one question of each type. Save it to play it, host it live or give it as homework.": "В демо по одному вопросу каждого типа. Сохраните, чтобы сыграть, провести вживую или задать на дом.",
-    "The demo needs the internet once. Here is a short example instead.": "Для демо нужен интернет хотя бы раз. Вот короткий пример вместо него."
+    "The demo needs the internet once. Here is a short example instead.": "Для демо нужен интернет хотя бы раз. Вот короткий пример вместо него.",
+    "Exam Ticket Practice": "Тренировка по билетам",
+    "Exam Ticket Practice (Write & Check)": "Тренировка по билетам (Написать и проверить)",
+    "Exam ticket practice complete!": "Тренировка по билетам завершена!",
+    "Write-your-answer exam mode: offline smart key-point grader, step-order check, Cloze & FSRS.": "Режим письменных ответов на билеты: умная офлайн-проверка по ключевым пунктам, порядок шагов, пропуски и FSRS.",
+    "EXAM TICKET PRACTICE": "ТРЕНИРОВКА ПО БИЛЕТАМ",
+    "EXAM TICKET · CLOZE": "БИЛЕТ · ПРОПУСКИ"
   },
   "p": {
     "Total: {0} questions ({1} × 1-answer, {2} × 2-answer, {3} × 3-answer). Pool has {4} / {5} / {6} — add more to reach the full mix.": "Всего: {0} вопросов ({1} × 1 ответ, {2} × 2 ответа, {3} × 3 ответа). В наборе {4} / {5} / {6} — добавьте ещё для полного состава.",
@@ -1886,7 +1887,6 @@
     "Best: {0} points · {1} run saved on this device": "Лучший: {0} очков · {1} попытка сохранена на этом устройстве",
     "Mastery Drill ({0} at a time)": "Тренировка до усвоения (по {0} за раз)",
     "MASTERY DRILL · {0} AT A TIME": "ТРЕНИРОВКА ДО УСВОЕНИЯ · ПО {0} ЗА РАЗ",
-    "Uni ticket memorizer: {0}-card sprints, hints & smart re-queue.": "Тренажёр билетов: спринты по {0} карточек, подсказки и умная очередь повторов.",
     "Imported {0} questions. Check them, then press Save.": "Импортировано вопросов: {0}. Проверьте их и нажмите «Сохранить».",
     "Imported {0} question. Check them, then press Save.": "Импортирован {0} вопрос. Проверьте его и нажмите «Сохранить».",
     "Skipped {0} rows with no right answer, fewer than 2 options, or a poll or open question: rows {s}.": "Пропущено строк: {0} (нет правильного ответа, меньше 2 вариантов, опрос или открытый вопрос): строки {s}.",
@@ -1997,6 +1997,7 @@
     "Practised {0} times · best {1}": "Попыток: {0} · лучший {1}",
     "Practised {0} time · best {1}": "{0} попытка · лучший {1}",
     "Homework to do: {0}": "Заданий к выполнению: {0}",
-    "Next due {s}:": "Ближайший срок {s}:"
+    "Next due {s}:": "Ближайший срок {s}:",
+    "Exam ticket memorizer: {0}-card sprints, hints & smart re-queue.": "Тренажёр билетов: спринты по {0} карточек, подсказки и умная очередь повторов."
   }
 }

@@ -21,7 +21,7 @@ const I18N_LANGS = {
   tr: 'Türkçe',
   zh: '中文（简体）',
 };
-const I18N_VERSION = 22; // bump when a dictionary changes, so browsers fetch it again
+const I18N_VERSION = 23; // bump when a dictionary changes, so browsers fetch it again
 const I18N_ATTRS = ['placeholder', 'aria-label', 'title', 'alt'];
 // Elements whose text is quiz content or a person's name, never interface text.
 const I18N_SKIP = [

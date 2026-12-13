@@ -1,7 +1,7 @@
 /*! SkimQuiz | Copyright (C) 2026 svttx (https://github.com/svttx) | AGPL-3.0-only with an attribution term: keep the credit. See LICENSE and NOTICE. */
 'use strict';
 
-const CACHE_NAME = 'skimquiz-shell-v121';
+const CACHE_NAME = 'skimquiz-shell-v122';
 const APP_SHELL = [
   '/',
   '/index.html',
