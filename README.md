@@ -4,14 +4,15 @@
 
 # SkimQuiz
 
-**Quiz games, homework and exam practice for your class. Free, with no accounts, no ads and no tracking.**
+**Quiz games, homework and exams for your class, with real encryption and fair marking. Free, with no accounts, no ads and no tracking.**
 
 Runs on one laptop over the classroom Wi-Fi, on a school server, or on a free Cloudflare account.
 
 [![Licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-blue)](LICENSE)
 [![Cost: $0/month](https://img.shields.io/badge/cost-%240%2Fmonth-brightgreen)](#how-much-server-it-needs)
 [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white)](#option-a-cloudflare-free-no-server-to-look-after)
-[![Works offline](https://img.shields.io/badge/works-offline-6f42c1)](#privacy-in-plain-words)
+[![End-to-end encrypted](https://img.shields.io/badge/encryption-AES--GCM%20end--to--end-critical)](#exams-you-can-trust-security-and-privacy)
+[![Works offline](https://img.shields.io/badge/works-offline-6f42c1)](#exams-you-can-trust-security-and-privacy)
 [![No dependencies](https://img.shields.io/badge/browser%20dependencies-0-success)](#tech-stack)
 [![Languages: 10](https://img.shields.io/badge/languages-10-informational)](#features)
 
@@ -41,7 +42,77 @@ Runs on one laptop over the classroom Wi-Fi, on a school server, or on a free Cl
 - **Library:** folders, one-click copies, a question bank to reuse questions, and a gallery of shared quizzes.
 - **For students:** no account, "My homework" shows what is still to do, and it works on old phones too.
 - **10 languages:** English, Kazakh, Russian, Spanish, German, French, Portuguese, Turkish, Chinese and Arabic.
-- **Private by design:** games and shared quizzes are encrypted on the device; the server passes along data it cannot read.
+- **Exams you can trust:** the answer key never reaches students, the server marks the work, student codes are hashed with PBKDF2 and HMAC, and live games are end-to-end encrypted. [Read how.](#exams-you-can-trust-security-and-privacy)
+
+## Exams you can trust: security and privacy
+
+Most quiz apps put the answer key in the page and trust the student's browser to mark itself, so anyone who opens the
+developer tools can read every answer. SkimQuiz is built the other way round, and none of it costs anything. Homework for a
+class uses personal codes and device flags by default; server marking is one tick (**Quiz settings › Homework › Anti-cheat ›
+Graded by the server**).
+
+### What students cannot do
+
+- **Read the answers.** With server marking, the student's link holds the questions and options only: no right answers, no typed
+  answers, no explanations. Order and match questions are shuffled, and group and gap answers are replaced. The key stays on
+  the server.
+- **Mark their own work.** The student's browser sends only what was chosen; the server marks it with the teacher's points
+  rule, with partial credit where it is turned on. Speed bonuses are left out, because a time sent from a student's device
+  cannot be trusted.
+- **Hand in twice, late, or early.** One hand-in per student, refused before the opening time and after the due date.
+- **Hand in as a classmate.** Every student has a personal code. A wrong code is refused, and guessing is slowed down (10 wrong
+  tries per name per network in 15 minutes), with a "many wrong codes" flag for the teacher.
+- **See other students' codes, the teacher key or the delete key.** None of them is ever in a student's browser.
+- **Delete or change results.** Only the teacher's browser holds the teacher key, created silently when homework is assigned.
+
+### How the codes are kept
+
+A student's code never reaches the server. The student's browser stretches it with **PBKDF2-SHA-256 (100,000 rounds, salted
+with the homework and the student)** and sends only the result. The server stores that as an **HMAC-SHA-256** keyed with a
+secret derived from your `DATA_KEY`. So the server never sees a name or a code, and a stolen copy of its data cannot be checked
+against guesses without your key.
+
+### Cheating is flagged, never blocked
+
+For class homework each student's browser makes an **ECDSA P-256 key pair whose private half can never leave the browser**,
+and signs a fresh one-time challenge at the start of every attempt. The teacher sees a random 6-character device tag per
+student and a flag when a code is used on another browser, when two students use one browser, or when a hand-in arrives
+without the starting browser's signature. Nobody is ever locked out: a dead phone or a cleared browser simply shows up as a
+flag, and the teacher decides (with a **Reset device** button). No fingerprint, IP address or location is collected.
+
+### Exam mode
+
+Turn on the exam design in Quiz settings for a real test: a whole-test timer with free navigation and bookmarks, answers
+revealed only at the end, sections with their own timers, question pools so each student gets a different set, negative
+marking or university-style grade bands with a pass mark, and extra time for the students who need it. Combine it with a class
+and server marking for an exam where the key never leaves the server.
+
+### Encryption everywhere
+
+| What | How it is protected |
+|---|---|
+| Live games | A random 128-bit key lives only in the join link (after the `#`, which browsers never send to a server). Every message is **AES-GCM** encrypted on the device; the server relays data it cannot read. A typed room code alone cannot join: players prove they hold the link's key (SHA-256 join proof). |
+| Shared quizzes, homework links and device-to-device transfers | Encrypted in the browser with **AES-GCM** before upload; the key is only in the link. |
+| Student progress saved mid-homework | gzip-compressed and sealed with **AES-GCM** under a key made from the link's key and the student's code, so the server stores it without being able to read it. |
+| Everything the server keeps (leaderboards, answer keys, code checks, device keys) | Stored **AES-GCM** encrypted with your `DATA_KEY`. |
+| The page itself | A strict Content-Security-Policy, no third-party scripts, no trackers and no cookies. |
+
+### Privacy in plain words
+
+- Quizzes you make stay in your browser until you share them.
+- Students do not make accounts. Class lists, names and codes stay on the teacher's device.
+- Results are deleted from the server 7 days after the due date. Nothing is sold, shown to advertisers or tracked.
+- **Forget this device** in Settings wipes everything SkimQuiz stored, for shared school computers.
+
+### Tested like an attacker would
+
+About 30 automatic test suites run against both servers, including two penetration-test rounds: forged teacher tokens, guessed
+codes, replayed and unsigned hand-ins, players sending teacher-only commands, oversized and malformed messages, prototype
+pollution, script injection through every text field, and floods. See [tests/README.md](tests/README.md).
+
+**Honest limits:** the Wi-Fi hub on plain `http` cannot use the browser's encryption, so use it on a classroom network you
+trust (or put it behind https). Device flags make cheating visible, not impossible. Full details are in
+[docs/TECHNICAL.md](docs/TECHNICAL.md).
 
 ## Screenshots
 
@@ -189,21 +260,13 @@ server. In a real class most phones talk to the teacher's device directly, and t
 The raw numbers are in [docs/metrics/results.json](docs/metrics/results.json). Run `npm run bench` (Linux or macOS) to
 measure your own machine.
 
-## Privacy in plain words
-
-- Quizzes you make stay in your browser until you share them.
-- Live games and shared quizzes are encrypted on the device (AES-GCM); the server passes along data it cannot read.
-- Students do not make accounts. A class list keeps names on the teacher's device; the server only sees a random id and a
-  scrambled form of each student's code (PBKDF2, then a keyed hash on the server).
-- Results are deleted from the server 7 days after the due date. Nothing is sold, shown to advertisers or tracked.
-- Cheating is flagged, never blocked: a new device or a pasted answer shows up for the teacher, and no student is locked out.
-
 ## Tech stack
 
 - **Browser:** plain JavaScript, HTML and CSS, with no frameworks and no third-party scripts. Installable as an app (PWA) and
   works offline. Older phones get an automatically converted copy.
 - **Cloudflare:** one Worker with Durable Objects (SQLite) for rooms, homework and shared quizzes.
 - **Wi-Fi hub / own server:** one Node.js file (`lan-hub.mjs`) with the same API, no packages needed.
+- **Crypto:** only the browser's built-in Web Crypto (AES-GCM, PBKDF2, HMAC, ECDSA P-256, SHA-256) and Node's `crypto`. No crypto libraries.
 - **Tests:** about 30 automatic test suites (browser and API), run against both servers. See [tests/README.md](tests/README.md).
 
 ## Make it yours
