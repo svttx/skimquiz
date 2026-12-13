@@ -1,8 +1,8 @@
 # Letter of support for SkimQuiz
 
-Did SkimQuiz help your class? A short signed letter is the best proof that a student project is used in real schools.
+Did SkimQuiz help your class? A short signed letter is the best proof that it is used in real schools.
 Fill in the version in your language, sign it (on paper or with a digital signature), and send it to
-[svttx](https://github.com/svttx). svttx may show it in university applications and project reports; tell svttx if
+[svttx](https://github.com/svttx). svttx may show it to people who support or fund the project; tell svttx if
 it must stay private or if your name should be hidden.
 
 ---

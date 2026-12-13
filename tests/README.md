@@ -29,3 +29,4 @@ Start a server first (`npx wrangler dev --port 8899 --var DATA_KEY:test --var AD
 - `python3 tests/teams_e2e.py URL` — teams: 4 phones split evenly, the team podium and the player podium on the class screen, "Your team won!" and "Your team came 2nd" on the phones
 - `python3 tests/remote_e2e.py URL` — the teacher's phone as a remote: start, next, the right answer and who is still answering, and an impostor with the remote's name but no secret
 - `python3 tests/conveniences_e2e.py URL` — copy a quiz, folders, Quizlet and Google Forms paste import, homework for several classes, giving homework again, and the student's "My homework" list and dashboard card
+- `python3 tests/demo_e2e.py URL` — the demo with every question type: the Make a quiz tile loads it, its picture and sound are kept, it saves, and it plays to the end with every scored question right

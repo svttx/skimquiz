@@ -1,6 +1,6 @@
 # Schools and teachers using SkimQuiz
 
-SkimQuiz is a free university project by [svttx](https://github.com/svttx). If you use it with a class, please add
+SkimQuiz is free software by [svttx](https://github.com/svttx). If you use it with a class, please add
 yourself here. Every name shows that the project is useful and helps it keep going.
 
 **How to add yourself:** open an issue on [svttx's GitHub](https://github.com/svttx) titled "We use SkimQuiz", or send a

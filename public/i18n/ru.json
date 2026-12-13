@@ -1,5 +1,5 @@
 {
-  "v": 20,
+  "v": 21,
   "lang": "ru",
   "dir": "ltr",
   "t": {
@@ -1292,9 +1292,7 @@
     "Is SkimQuiz useful for your class?": "SkimQuiz полезен вашему классу?",
     "Show support": "Поддержать",
     "No thanks": "Нет, спасибо",
-    "Made as a university project.": "Сделано как университетский проект.",
     "Tell the author on GitHub, or sign a short letter of support. It shows the project is used in real schools and helps it keep going.": "Расскажите автору на GitHub или подпишите короткое письмо поддержки. Это показывает, что проект используют в настоящих школах, и помогает ему развиваться.",
-    "It's a free university project. A quick \"we use it\" on GitHub, or a short signed letter of support, shows it works in real schools.": "Это бесплатный университетский проект. Короткое «мы пользуемся» на GitHub или подписанное письмо поддержки показывает, что он работает в настоящих школах.",
     "SkimQuiz is free software under the GNU AGPL-3.0. Schools and anyone else may host it and change it, as long as the link to the original source code stays visible and they share their own source code.": "SkimQuiz — свободная программа под лицензией GNU AGPL-3.0. Школы и все желающие могут размещать и изменять её, если ссылка на исходный код оригинала остаётся на виду и они публикуют свой исходный код.",
     "Preparing the class codes…": "Готовим коды класса…",
     "This browser cannot check codes. Update it, or try another browser.": "Этот браузер не может проверить коды. Обновите его или откройте другой браузер.",
@@ -1678,7 +1676,13 @@
     "Continue": "Продолжить",
     "Folders": "Папки",
     "QR code for the remote": "QR-код пульта",
-    "Team podium": "Пьедестал команд"
+    "Team podium": "Пьедестал команд",
+    "A free quiz app for classrooms. No accounts, no ads, no tracking.": "Бесплатное приложение для квизов в классе. Без аккаунтов, рекламы и слежки.",
+    "It's free and has no ads. A quick \"we use it\" on GitHub, or a short signed letter of support, shows it works in real schools.": "Это бесплатно и без рекламы. Короткое «мы пользуемся» на GitHub или подписанное письмо поддержки показывает, что приложение работает в настоящих школах.",
+    "Demo: every question type": "Демо: все типы вопросов",
+    "15 questions, one of each kind, with a picture and a sound. Play it or open it to see how each is made.": "15 вопросов, по одному каждого вида, с картинкой и звуком. Сыграйте или откройте, чтобы увидеть, как сделан каждый.",
+    "The demo has one question of each type. Save it to play it, host it live or give it as homework.": "В демо по одному вопросу каждого типа. Сохраните, чтобы сыграть, провести вживую или задать на дом.",
+    "The demo needs the internet once. Here is a short example instead.": "Для демо нужен интернет хотя бы раз. Вот короткий пример вместо него."
   },
   "p": {
     "Total: {0} questions ({1} × 1-answer, {2} × 2-answer, {3} × 3-answer). Pool has {4} / {5} / {6} — add more to reach the full mix.": "Всего: {0} вопросов ({1} × 1 ответ, {2} × 2 ответа, {3} × 3 ответа). В наборе {4} / {5} / {6} — добавьте ещё для полного состава.",

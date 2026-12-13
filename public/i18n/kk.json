@@ -1,5 +1,5 @@
 {
-  "v": 20,
+  "v": 21,
   "lang": "kk",
   "dir": "ltr",
   "t": {
@@ -1292,9 +1292,7 @@
     "Is SkimQuiz useful for your class?": "SkimQuiz сыныбыңызға пайдалы ма?",
     "Show support": "Қолдау көрсету",
     "No thanks": "Рақмет, жоқ",
-    "Made as a university project.": "Университеттік жоба ретінде жасалған.",
     "Tell the author on GitHub, or sign a short letter of support. It shows the project is used in real schools and helps it keep going.": "Бұл туралы авторға GitHub арқылы айтыңыз немесе қысқа қолдау хатына қол қойыңыз. Бұл жобаның нақты мектептерде қолданылатынын көрсетеді және оның дамуына көмектеседі.",
-    "It's a free university project. A quick \"we use it\" on GitHub, or a short signed letter of support, shows it works in real schools.": "Бұл тегін университеттік жоба. GitHub-та қысқа «біз қолданамыз» деген жазба немесе қол қойылған қысқа қолдау хаты оның нақты мектептерде жұмыс істейтінін көрсетеді.",
     "SkimQuiz is free software under the GNU AGPL-3.0. Schools and anyone else may host it and change it, as long as the link to the original source code stays visible and they share their own source code.": "SkimQuiz — GNU AGPL-3.0 лицензиясымен таратылатын еркін бағдарлама. Мектептер және кез келген адам оны өз серверінде орналастырып, өзгерте алады, тек бастапқы жобаның кодына сілтеме көрініп тұруы және өз кодын бөлісуі керек.",
     "Preparing the class codes…": "Сынып кодтары дайындалуда…",
     "This browser cannot check codes. Update it, or try another browser.": "Бұл браузер кодтарды тексере алмайды. Оны жаңартыңыз немесе басқа браузерді қолданыңыз.",
@@ -1678,7 +1676,13 @@
     "Continue": "Жалғастыру",
     "Folders": "Қалталар",
     "QR code for the remote": "Пульттің QR-коды",
-    "Team podium": "Командалар тұғыры"
+    "Team podium": "Командалар тұғыры",
+    "A free quiz app for classrooms. No accounts, no ads, no tracking.": "Сыныпқа арналған тегін квиз қосымшасы. Аккаунтсыз, жарнамасыз, бақылаусыз.",
+    "It's free and has no ads. A quick \"we use it\" on GitHub, or a short signed letter of support, shows it works in real schools.": "Бұл тегін әрі жарнамасыз. GitHub-та «біз қолданамыз» деген қысқа жазба немесе қол қойылған қолдау хаты оның нағыз мектептерде жұмыс істейтінін көрсетеді.",
+    "Demo: every question type": "Демо: сұрақтың барлық түрі",
+    "15 questions, one of each kind, with a picture and a sound. Play it or open it to see how each is made.": "15 сұрақ, әр түрінен біреуден, суреті мен дыбысы бар. Ойнап көріңіз немесе әрқайсысы қалай жасалғанын көру үшін ашыңыз.",
+    "The demo has one question of each type. Save it to play it, host it live or give it as homework.": "Демода әр түрден бір сұрақ бар. Ойнау, тікелей өткізу немесе үйге беру үшін сақтаңыз.",
+    "The demo needs the internet once. Here is a short example instead.": "Демоға бір рет интернет керек. Орнына қысқа мысал."
   },
   "p": {
     "Total: {0} questions ({1} × 1-answer, {2} × 2-answer, {3} × 3-answer). Pool has {4} / {5} / {6} — add more to reach the full mix.": "Барлығы: {0} сұрақ ({1} × 1 жауапты, {2} × 2 жауапты, {3} × 3 жауапты). Жиынтықта {4} / {5} / {6} бар — толық үлес үшін тағы қосыңыз.",

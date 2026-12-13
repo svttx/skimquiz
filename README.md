@@ -1,27 +1,89 @@
+<div align="center">
+
+<img src="public/assets/icon.svg" alt="" width="88" height="88">
+
 # SkimQuiz
 
-**By [svttx](https://github.com/svttx)**, made as a university project · © 2026 · Free software under the [GNU AGPL-3.0](LICENSE) with an attribution term ([NOTICE](NOTICE)).
+**Quiz games, homework and exam practice for your class. Free, with no accounts, no ads and no tracking.**
 
-A free quiz app for classrooms: live quiz games, homework, exam practice and flashcards. No accounts, no ads, no tracking. It
-runs on one laptop over the classroom Wi-Fi, on a school server, or on a free Cloudflare account, and works offline once opened.
+Runs on one laptop over the classroom Wi-Fi, on a school server, or on a free Cloudflare account.
 
-**What teachers get**
-- Live quiz games for up to 100 players: students join with a code from their phones. Teams with a team podium, and your own phone as a remote.
-- 12 question types: multiple choice, true/false, type the answer, numbers with leeway (9.8 ± 0.1), put in order, match pairs, sort into groups, fill several blanks, poll, open answer (you mark it), word cloud and tap on the picture.
-- Pictures, sounds (or record one with the microphone) and short videos in questions, plus a built-in picture library (clocks, fractions, shapes, the solar system and more) that works offline.
-- Homework with a link: due date, optional opening time, automatic marking, results and a gradebook per class. Give it to several classes at once, or again with new dates.
-- Classes with a personal code for each student, extra time for students who need it, and printable code slips.
-- Make quizzes in the app, import them from Excel (Kahoot and Wayground templates work too), Quizlet or Google Forms, or write them as text. Folders and one-click copies keep the library tidy.
-- Print any quiz as a paper test in up to 4 versions with an answer key.
-- Interface in English, Kazakh, Russian and 7 more languages.
+[![Licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-blue)](LICENSE)
+[![Cost: $0/month](https://img.shields.io/badge/cost-%240%2Fmonth-brightgreen)](#how-much-server-it-needs)
+[![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white)](#option-a-cloudflare-free-no-server-to-look-after)
+[![Works offline](https://img.shields.io/badge/works-offline-6f42c1)](#privacy-in-plain-words)
+[![No dependencies](https://img.shields.io/badge/browser%20dependencies-0-success)](#tech-stack)
+[![Languages: 10](https://img.shields.io/badge/languages-10-informational)](#features)
 
-**What students get**
-- Join without an account. A dropped connection or closed tab loses nothing: they carry on where they stopped.
-- "My mistakes": wrong answers saved on their own phone to practise again.
-- "My homework": every homework they opened, with what is still to do, on their own phone.
-- Works on older phones too: browsers that cannot run the modern version get an automatically converted copy.
+<img src="docs/screenshots/live-game.gif" alt="A live game on the class screen: six players join, answer a question, see the right answer and the word cloud, then the team podium." width="820">
 
----
+</div>
+
+> [!TIP]
+> **Try it in one minute:** install [Node.js](https://nodejs.org), then run `git clone https://github.com/svttx/skimquiz.git && cd skimquiz && npm run lan`,
+> open http://localhost:8787 and choose **Make a quiz › Demo: every question type**.
+
+## Features
+
+- **Live games:** up to 100 players join from their phones with a code or QR code. Points for speed, streaks, a leaderboard and a podium.
+- **Teams:** split the class into 2 to 6 teams, with a team podium that is fair to small teams (average points).
+- **Phone remote:** start the quiz and move on from your own phone, and see the right answer and who is still answering.
+- **12 question types:** multiple choice, select all, true/false, type the answer, numbers with leeway (`9.8 ± 0.1`), put in order, match pairs, sort into groups, fill several blanks, poll, word cloud, open answer and tap on the picture.
+- **Pictures, sounds and videos:** add them to any question, or record a sound with the microphone. Good for listening tasks in language lessons.
+- **Picture library:** 27 drawings made on the device, offline: clocks at any time, fractions, number lines, shapes, the solar system, the water cycle, moon phases and more.
+- **Homework with a link:** due date, opening time, a live countdown, automatic marking and results. Give it to several classes at once, or again with new dates.
+- **Graded homework:** the answers are never in the student's link; the server marks them, with partial credit, and you mark open answers as right or wrong.
+- **Classes:** a personal code for each student, printable code slips, extra time for students who need it, and a gradebook.
+- **Nothing is lost:** a dropped connection or a closed tab carries on where the student stopped, and homework is saved as they go.
+- **Import:** Excel and CSV (Kahoot and Wayground templates too), Quizlet sets, Google Forms, or plain text.
+- **Paper tests:** print any quiz in up to 4 versions with an answer key.
+- **Study modes:** flashcards with spaced repetition, reading passages, lessons with slides, exam tickets, and "My mistakes" to practise wrong answers again.
+- **Library:** folders, one-click copies, a question bank to reuse questions, and a gallery of shared quizzes.
+- **For students:** no account, "My homework" shows what is still to do, and it works on old phones too.
+- **10 languages:** English, Kazakh, Russian, Spanish, German, French, Portuguese, Turkish, Chinese and Arabic.
+- **Private by design:** games and shared quizzes are encrypted on the device; the server passes along data it cannot read.
+
+## Screenshots
+
+| Class screen | Students' phones |
+|---|---|
+| <a href="docs/screenshots/live-answer.png"><img src="docs/screenshots/live-answer.png" alt="Class screen after a question: answer bars, the right answer and team scores"></a> | <a href="docs/screenshots/phone-question.png"><img src="docs/screenshots/phone-question.png" alt="A phone showing a multiple-choice question" width="190"></a> <a href="docs/screenshots/phone-order.png"><img src="docs/screenshots/phone-order.png" alt="A phone showing a put-in-order question" width="190"></a> |
+| <a href="docs/screenshots/live-word-cloud.png"><img src="docs/screenshots/live-word-cloud.png" alt="A word cloud of the class's answers"></a> | <a href="docs/screenshots/phone-right.png"><img src="docs/screenshots/phone-right.png" alt="A phone after the answer is revealed" width="190"></a> <a href="docs/screenshots/phone-end.png"><img src="docs/screenshots/phone-end.png" alt="A phone at the end: your place and your team's place" width="190"></a> |
+| <a href="docs/screenshots/podium.png"><img src="docs/screenshots/podium.png" alt="Team podium and player podium"></a> | <a href="docs/screenshots/live-lobby.png"><img src="docs/screenshots/live-lobby.png" alt="Room code and QR code for joining"></a> |
+
+| Making a quiz | Picture library |
+|---|---|
+| <a href="docs/screenshots/maker.png"><img src="docs/screenshots/maker.png" alt="The quiz maker with the question-type menu and a tap-on-the-picture question"></a> | <a href="docs/screenshots/picture-library.png"><img src="docs/screenshots/picture-library.png" alt="The picture library with clocks, fractions, shapes and charts"></a> |
+| <a href="docs/screenshots/make.png"><img src="docs/screenshots/make.png" alt="Ways to start a quiz, including the demo"></a> | <a href="docs/screenshots/dashboard.png"><img src="docs/screenshots/dashboard.png" alt="The dashboard with join box and recent quizzes"></a> |
+
+## Demos
+
+In the app, open **Make a quiz › Demo: every question type**. The same files are in this repository: open one in any text
+editor to see how it is written, or import it with **Make a quiz › Import a file**.
+
+| Demo | What it shows |
+|---|---|
+| [Every question type](examples/every-question-type.md) | 15 questions: multiple choice, select all, true/false, type the answer, number with leeway, put in order, match pairs, sort into groups, fill in the blanks, a picture, a sound, tap on the picture, poll, word cloud and open answer |
+| [Quick science check](examples/quick-science-check.md) | The smallest possible quiz, to learn the file format |
+| [Flashcards](public/content/flashcards-spanish-basics.md) | Cards to flip and rate yourself, with spaced repetition |
+| [Lesson](public/content/lesson-photosynthesis.md) | Slides the teacher moves through live, with notes only the teacher sees |
+| [Reading passage](public/content/passage-water-cycle.md) | A text to read first, then questions about it |
+| [Exam tickets](public/content/tickets-uni-exam.md) | Exam questions to learn in short sprints, with memory hints |
+
+A quiz is a plain text file, so it is easy to write by hand, keep in a folder or make with any AI:
+
+```markdown
+## Put the planets in order, starting nearest the Sun
+> Type: order
+- Mercury
+- Venus
+- Earth
+
+## How fast does a falling object speed up on Earth, in m/s²?
+= 9.8 ± 0.1
+```
+
+The full format is in [docs/TECHNICAL.md](docs/TECHNICAL.md).
 
 ## Run it on your computer
 
@@ -130,13 +192,40 @@ measure your own machine.
 ## Privacy in plain words
 
 - Quizzes you make stay in your browser until you share them.
-- Live games and shared quizzes are encrypted on the device; the server passes along data it cannot read.
+- Live games and shared quizzes are encrypted on the device (AES-GCM); the server passes along data it cannot read.
 - Students do not make accounts. A class list keeps names on the teacher's device; the server only sees a random id and a
-  scrambled form of each student's code.
+  scrambled form of each student's code (PBKDF2, then a keyed hash on the server).
 - Results are deleted from the server 7 days after the due date. Nothing is sold, shown to advertisers or tracked.
+- Cheating is flagged, never blocked: a new device or a pasted answer shows up for the teacher, and no student is locked out.
 
-More: **[docs/TECHNICAL.md](docs/TECHNICAL.md)** (quiz file format, storage, security, how everything works) and
-**[tests/README.md](tests/README.md)** (the automatic tests).
+## Tech stack
+
+- **Browser:** plain JavaScript, HTML and CSS, with no frameworks and no third-party scripts. Installable as an app (PWA) and
+  works offline. Older phones get an automatically converted copy.
+- **Cloudflare:** one Worker with Durable Objects (SQLite) for rooms, homework and shared quizzes.
+- **Wi-Fi hub / own server:** one Node.js file (`lan-hub.mjs`) with the same API, no packages needed.
+- **Tests:** about 30 automatic test suites (browser and API), run against both servers. See [tests/README.md](tests/README.md).
+
+## Make it yours
+
+It is your copy: change the limits, the look or the wording. The main settings are constants at the top of `src/worker.js` and
+`lan-hub.mjs` (for example `ROOM_PLAYERS_MAX = 100` players per room), and every file is commented in plain English.
+[docs/TECHNICAL.md](docs/TECHNICAL.md) explains how everything fits together, and [docs/SELF-HOSTING.md](docs/SELF-HOSTING.md)
+covers every server setting, backups and school networks.
+
+## FAQ
+
+**Do students need an account or an app?** No. They open a link or scan a QR code in the phone's browser.
+
+**Does it need the internet?** Not on the classroom Wi-Fi: run `npm run lan` and everything stays in the room.
+
+**Is it really free to run on Cloudflare?** Yes for a class or a school: the free plan covers well over 1,000 live games a day.
+See [How much server it needs](#how-much-server-it-needs).
+
+**Can I bring my Kahoot, Quizlet or Google Forms quizzes?** Kahoot and Wayground spreadsheets import directly, Quizlet sets
+and Google Forms by pasting. A short script in the app exports a Google Form with its right answers.
+
+**Where are my quizzes kept?** In your browser. Make a backup file from **Settings** now and then, or share a quiz to get a link.
 
 ## Licence and credit
 
@@ -146,8 +235,11 @@ SkimQuiz is © 2026 [svttx](https://github.com/svttx) and free software under th
 - **You must** keep the "Source code" link to the original project (https://github.com/svttx) visible in the footer and in Settings > About, keep `LICENSE`, `NOTICE` and the copyright line at the top of each file, and, if people use your changed version over a network, offer them its full source code under the same licence.
 - **You may not** present a changed version as the original or as someone else's work: mark it, for example "based on SkimQuiz by svttx".
 
-## Support the project
+## Support
 
-SkimQuiz is a university project, and real use in schools is what counts. If you use it with a class:
-- add your school (or stay anonymous) to [ADOPTERS.md](ADOPTERS.md), or open a "We use SkimQuiz" issue on [svttx's GitHub](https://github.com/svttx);
-- if you can, sign a short [letter of support](SUPPORT-LETTER.md) (English, Kazakh and Russian).
+SkimQuiz is free and has no ads, so hearing from real classrooms is what keeps it going. If you use it with a class:
+- add your school (or stay anonymous) to [ADOPTERS.md](ADOPTERS.md), or open a "We use SkimQuiz" issue;
+- if you can, sign a short [letter of support](SUPPORT-LETTER.md) (English, Kazakh and Russian);
+- and star the repository so other teachers find it.
+
+<div align="center"><sub>Made by <a href="https://github.com/svttx">svttx</a> · © 2026 · <a href="LICENSE">AGPL-3.0</a> with an attribution term (<a href="NOTICE">NOTICE</a>)</sub></div>

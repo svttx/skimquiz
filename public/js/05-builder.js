@@ -690,6 +690,15 @@ async function pickMake(kind) {
   if (kind === 'build') { loadEditor('', 'untitled-quiz.md', true); $('#bTitle').focus(); }
   else if (kind === 'text') { loadEditor('', 'untitled-quiz.md', false); $('#markdownInput').focus(); }
   else if (kind === 'example') loadEditor(EXAMPLE_MARKDOWN, 'quick-science-check.md', true);
+  else if (kind === 'demo') {
+    // A static file like the other samples (not in the offline shell): the picture and sound inside it go to this browser's store.
+    try {
+      const response = await fetch('/content/demo-every-question-type.md', { headers: { Accept: 'text/markdown' } });
+      if (!response.ok) throw new Error('offline');
+      loadEditor(await absorbInlineImages(await response.text()), 'demo-every-question-type.md', true);
+      toast('The demo has one question of each type. Save it to play it, host it live or give it as homework.', 'success');
+    } catch { loadEditor(EXAMPLE_MARKDOWN, 'quick-science-check.md', true); toast('The demo needs the internet once. Here is a short example instead.', 'error'); }
+  }
   else if (kind === 'tf') loadEditor(TF_MARKDOWN, 'true-or-false.md', true);
 }
 

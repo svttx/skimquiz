@@ -883,7 +883,7 @@ function syncSupportBanner() {
   try { show = (Number(localStorage.getItem('skimquiz-uses')) || 0) >= SUPPORT_AFTER && !localStorage.getItem('skimquiz-support-seen'); } catch { show = false; }
   box.hidden = !show;
   if (!show) { box.innerHTML = ''; return; }
-  box.innerHTML = `<span><strong>Is SkimQuiz useful for your class?</strong> <span>It's a free university project. A quick "we use it" on GitHub, or a short signed letter of support, shows it works in real schools.</span></span><span class="actions"><a class="button button-primary" href="https://github.com/svttx" target="_blank" rel="noopener" data-support="yes">Show support</a><button type="button" class="link-button" data-support="no">No thanks</button></span>`;
+  box.innerHTML = `<span><strong>Is SkimQuiz useful for your class?</strong> <span>It's free and has no ads. A quick "we use it" on GitHub, or a short signed letter of support, shows it works in real schools.</span></span><span class="actions"><a class="button button-primary" href="https://github.com/svttx" target="_blank" rel="noopener" data-support="yes">Show support</a><button type="button" class="link-button" data-support="no">No thanks</button></span>`;
   box.onclick = (event) => {
     if (!event.target.closest('[data-support]')) return;
     try { localStorage.setItem('skimquiz-support-seen', '1'); } catch { /* private mode */ }
